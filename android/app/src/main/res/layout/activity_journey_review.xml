@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <Button android:id="@+id/btnExportJourney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Export Latest Journey (CSV/GeoJSON/GPX/SQLite)" />
+        <Button android:id="@+id/btnDeleteJourney" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Delete Latest Journey" />
+
+        <TextView
+            android:id="@+id/tvJourneyDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:textSize="14sp" />
+    </LinearLayout>
+</ScrollView>

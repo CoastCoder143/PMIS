@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PMIS Hardware & Platform Inventory Schema",
+  "type": "object",
+  "required": ["schema_version", "collected_at_utc", "collection_method", "device", "os", "compute", "storage", "battery", "sensors", "gnss", "wireless", "virtualization"],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "collected_at_utc": { "type": "string" },
+    "collection_method": { "type": "string", "enum": ["adb_live", "adb_offline_dump", "termux", "android_app"] },
+    "device": {
+      "type": "object",
+      "properties": {
+        "manufacturer": { "type": ["string", "null"] },
+        "brand": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "device_codename": { "type": ["string", "null"] },
+        "product_name": { "type": ["string", "null"] },
+        "soc_manufacturer": { "type": ["string", "null"] },
+        "soc_model": { "type": ["string", "null"] },
+        "board_platform": { "type": ["string", "null"] }
+      }
+    },
+    "os": {
+      "type": "object",
+      "properties": {
+        "android_release": { "type": ["string", "null"] },
+        "sdk_int": { "type": ["integer", "null"] },
+        "build_display_id": { "type": ["string", "null"] },
+        "security_patch": { "type": ["string", "null"] },
+        "kernel_version": { "type": ["string", "null"] },
+        "oxygenos_version": { "type": ["string", "null"] }
+      }
+    },
+    "compute": {
+      "type": "object",
+      "properties": {
+        "abi_list": { "type": "array", "items": { "type": "string" } },
+        "cpu_cores": { "type": ["integer", "null"] },
+        "cpu_hardware": { "type": ["string", "null"] },
+        "cpu_features": { "type": "array", "items": { "type": "string" } },
+        "mem_total_kb": { "type": ["integer", "null"] },
+        "mem_available_kb": { "type": ["integer", "null"] },
+        "vulkan_supported": { "type": ["boolean", "null"] },
+        "opencl_library_present": { "type": ["boolean", "null"] }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "data_partition_total_kb": { "type": ["integer", "null"] },
+        "data_partition_avail_kb": { "type": ["integer", "null"] }
+      }
+    },
+    "battery": {
+      "type": "object",
+      "properties": {
+        "level_pct": { "type": ["integer", "null"] },
+        "scale": { "type": ["integer", "null"] },
+        "temperature_deci_c": { "type": ["integer", "null"] },
+        "voltage_mv": { "type": ["integer", "null"] },
+        "health_code": { "type": ["integer", "null"] },
+        "charge_counter_uah": { "type": ["integer", "null"] }
+      }
+    },
+    "sensors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "vendor"],
+        "properties": {
+          "handle": { "type": ["string", "null"] },
+          "name": { "type": "string" },
+          "vendor": { "type": "string" },
+          "type_name": { "type": ["string", "null"] },
+          "type_id": { "type": ["integer", "null"] },
+          "max_rate_hz": { "type": ["number", "null"] },
+          "min_delay_us": { "type": ["integer", "null"] },
+          "power_ma": { "type": ["number", "null"] },
+          "fifo_reserved": { "type": ["integer", "null"] },
+          "fifo_max": { "type": ["integer", "null"] },
+          "wake_up": { "type": ["boolean", "null"] }
+        }
+      }
+    },
+    "gnss": {
+      "type": "object",
+      "properties": {
+        "has_gps_feature": { "type": ["boolean", "null"] },
+        "hardware_model": { "type": ["string", "null"] },
+        "year_of_hardware": { "type": ["integer", "null"] },
+        "raw_notes": { "type": ["string", "null"] }
+      }
+    },
+    "wireless": {
+      "type": "object",
+      "properties": {
+        "has_wifi": { "type": ["boolean", "null"] },
+        "has_bluetooth_le": { "type": ["boolean", "null"] },
+        "has_nfc": { "type": ["boolean", "null"] },
+        "has_usb_host": { "type": ["boolean", "null"] },
+        "has_ir_blaster": { "type": ["boolean", "null"] }
+      }
+    },
+    "virtualization": {
+      "type": "object",
+      "properties": {
+        "has_avf_feature": { "type": ["boolean", "null"] },
+        "hypervisor_vm_supported": { "type": ["string", "null"] },
+        "hypervisor_protected_vm_supported": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "disclaimer": "ALL FILES IN THIS DIRECTORY ARE SYNTHETIC FIXTURES FOR SOFTWARE VALIDATION ONLY.",
+  "scenarios": [
+    {
+      "name": "01_normal_above_ground_ewl",
+      "file": "01_normal_above_ground_ewl.json",
+      "line_code": "EWL",
+      "location_samples": 714,
+      "motion_samples": 17850
+    },
+    {
+      "name": "02_underground_no_gps_nel",
+      "file": "02_underground_no_gps_nel.json",
+      "line_code": "NEL",
+      "location_samples": 657,
+      "motion_samples": 16425
+    },
+    {
+      "name": "03_gps_drift",
+      "file": "03_gps_drift.json",
+      "line_code": "EWL",
+      "location_samples": 519,
+      "motion_samples": 12975
+    },
+    {
+      "name": "04_stale_gps_readings",
+      "file": "04_stale_gps_readings.json",
+      "line_code": "EWL",
+      "location_samples": 435,
+      "motion_samples": 10875
+    },
+    {
+      "name": "05_missing_observations_gap",
+      "file": "05_missing_observations_gap.json",
+      "line_code": "EWL",
+      "location_samples": 380,
+      "motion_samples": 10875
+    },
+    {
+      "name": "06_train_delays",
+      "file": "06_train_delays.json",
+      "line_code": "EWL",
+      "location_samples": 519,
+      "motion_samples": 12975
+    },
+    {
+      "name": "07_unexpected_stop",
+      "file": "07_unexpected_stop.json",
+      "line_code": "EWL",
+      "location_samples": 353,
+      "motion_samples": 8825
+    },
+    {
+      "name": "08_phone_rotation",
+      "file": "08_phone_rotation.json",
+      "line_code": "EWL",
+      "location_samples": 331,
+      "motion_samples": 8275
+    },
+    {
+      "name": "09_passenger_walking",
+      "file": "09_passenger_walking.json",
+      "line_code": "EWL",
+      "location_samples": 0,
+      "motion_samples": 500
+    },
+    {
+      "name": "10_wrong_direction_hint",
+      "file": "10_wrong_direction_hint.json",
+      "line_code": "EWL",
+      "location_samples": 435,
+      "motion_samples": 10875
+    },
+    {
+      "name": "11_branch_line_ewl_changi",
+      "file": "11_branch_line_ewl_changi.json",
+      "line_code": "EWL",
+      "location_samples": 507,
+      "motion_samples": 12675
+    },
+    {
+      "name": "12_circular_ccl6_loop",
+      "file": "12_circular_ccl6_loop.json",
+      "line_code": "CCL",
+      "location_samples": 459,
+      "motion_samples": 11475
+    },
+    {
+      "name": "13_app_termination_recovery",
+      "file": "13_app_termination_recovery.json",
+      "line_code": "EWL",
+      "location_samples": 220,
+      "motion_samples": 5500
+    },
+    {
+      "name": "14_incomplete_journey",
+      "file": "14_incomplete_journey.json",
+      "line_code": "EWL",
+      "location_samples": 215,
+      "motion_samples": 8275
+    }
+  ]
+}

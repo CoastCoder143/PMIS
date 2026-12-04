@@ -1,0 +1,46 @@
+# Architecture Decision Records (DECISIONS.md)
+
+## ADR-001: Repository Software Licence — Apache License 2.0
+- **Status:** Accepted
+- **Context:** PMIS must be 100% free and open-source with minimal friction for both Android (Kotlin) and Python data tooling, and compatible with permissive FOSS libraries (`GPSTest`, `Network Survey`, `SciPy`, `GeoPandas`).
+- **Decision:** License all PMIS original source code under **Apache-2.0**.
+- **Consequences:** Allows commercial/non-commercial reuse, modification, and explicit patent grant; avoids viral copyleft conflicts with third-party permissive libraries while keeping all PMIS code open. When integrating GPLv3 tools (e.g., `phyphox` or `Termux`), invoke them as external companion tools/file-exchange workflows rather than linking GPL code into Apache-2.0 binaries.
+
+## ADR-002: Hybrid Architecture (Native AOSP Android Collector + Desktop/Termux Python Analytics) + FOSS Day-1 Bridge
+- **Status:** Accepted
+- **Context:** Evaluate Native Android vs Termux-only vs PRoot Linux vs Hybrid vs FOSS recorder integration.
+  - Termux + `Termux:API` (`termux-location`, `termux-sensor`) uses IPC over `termux-api` helper binaries and is subject to OxygenOS background throttling and high overhead for continuous 25–50 Hz accelerometer + 1 Hz GNSS recording with screen off.
+  - PRoot-Distro adds syscall interception overhead and lacks reliable direct foreground-service lifecycle control on Android 14/15.
+  - Pure native Android guarantees AOSP `ForegroundService` (`location` type), `PARTIAL_WAKE_LOCK`, `SensorManager` hardware FIFO batching, and immediate UI controls, while Python provides unmatched geospatial (`geopandas`, `pyproj`, `shapely`) and signal-processing (`scipy`, `numpy`) productivity.
+- **Decision:** Use a **hybrid architecture**:
+  1. **Native Android (Kotlin)** for reliable hardware access, screen-off foreground recording, offline SQLite persistence, and real-time above-ground station detection.
+  2. **Python** for reference database pipelines, retrospective reprocessing, statistical analysis, QGIS GeoPackage export, and algorithm R&D.
+  3. **FOSS Day-1 Bridge**: Provide importers for `phyphox` (GPLv3) and `GPX` (`GPSTest` / OpenTracks) so field data collection can start immediately even before the user builds/installs the PMIS APK.
+- **Reversibility:** High; Android and Python share a documented SQLite/JSON/GeoJSON schema (`docs/DATA_DICTIONARY.md`).
+
+## ADR-003: Pure AOSP Location & Sensor APIs (Zero Google Play Services)
+- **Status:** Accepted
+- **Context:** Google Play Services (`FusedLocationProviderClient`) is proprietary, creates vendor lock-in, and fails on de-Googled devices.
+- **Decision:** Use AOSP `android.location.LocationManager` (`GPS_PROVIDER`, optionally `NETWORK_PROVIDER` tagged distinctly) and `android.hardware.SensorManager`.
+- **Consequences:** 100% FOSS and Play-Services-independent. Trade-off: underground network/Wi-Fi fusion from GMS is unavailable; PMIS compensates using raw `LocationManager`, explicit location freshness checks (`elapsedRealtimeNanos`), and deterministic motion-sensor analysis.
+
+## ADR-004: Structured SQLite + Optional Compressed Raw Motion Storage Strategy
+- **Status:** Accepted (SQLite WAL with batched transactions for MVP; chunked gzip-JSON/binary archival planned if needed)
+- **Context:** Continuous 50 Hz 3-axis accelerometer + gyroscope generates ~300,000 samples/hour.
+- **Decision:** Use SQLite in **WAL mode** with foreign keys enabled and batched transactions (flushing every 1–2 s or 100 samples) for all 21 schema tables in MVP so every journey is self-contained, queryable, and crash-resilient. Keep `motion_observations` indexed by `(journey_id, elapsed_realtime_ns)` and prepare `collection_profiles` + retention/deletion policies for future high-rate chunk compression if field storage benchmarks warrant it.
+
+## ADR-005: Authoritative MRT Reference Pipeline (LTA DataMall + data.gov.sg)
+- **Status:** Accepted
+- **Context:** Unverified station coordinates or sequential station-code assumptions break on interchanges, Changi branch (`CG1`/`CG2`), and Circle Line Stage 6 closed-loop topology.
+- **Decision:** Build `mrt_reference.sqlite` and `mrt_network.json` directly from official LTA DataMall `TrainStation_Sep2026.zip` (SVY21 footprints reprojected to WGS84), `TrainStationExit.zip`, `Train Line Codes.xlsx`, and `data.gov.sg` dataset `d_b39d3a0871985372d7e1637193335da5`, combined with an explicit, audited topological specification (`mrt_topology_spec.py`) separating operational stations, unopened shells (`CC18`, `TE21`), under-construction stations (`TE22`, `TE22A`), depots, and ancillary structures.
+- **Known Limitation:** Footprint polygons represent station structures, not exact platform stopping markers; recorded explicitly in metadata.
+
+## ADR-006: Dual-Timestamp Integrity (`utc_epoch_ms` + `elapsed_realtime_ns`)
+- **Status:** Accepted
+- **Context:** Wall clocks shift due to NTP/cellular sync, DST/timezone changes, or manual adjustment.
+- **Decision:** Every observation and event stores both `utc_epoch_ms` (for human reporting in `Asia/Singapore`) and `elapsed_realtime_ns` (monotonic clock including deep sleep). All duration, speed, interpolation, dwell, and segment calculations MUST use `elapsed_realtime_ns`.
+
+## ADR-007: Interpretable Deterministic Detection Before ML or Local LLM
+- **Status:** Accepted
+- **Context:** No labelled Singapore MRT field recordings exist yet. Training ML or relying on a local LLM without ground truth risks overfitting and unreliable timing.
+- **Decision:** Implement deterministic, versioned algorithms first (`gps_passage_v1.0.0` with CPA passage interpolation + hysteresis; `motion_fsm_v0.1.0` orientation-independent gravity-compensated RMS/gait-rejection FSM). Introduce HMM/ML/local-LLM only after empirical field validation warrants it.

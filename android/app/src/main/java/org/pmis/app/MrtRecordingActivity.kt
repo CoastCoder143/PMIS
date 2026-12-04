@@ -1,0 +1,198 @@
+package org.pmis.app
+
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import org.pmis.collectors.MrtRecordingService
+import org.pmis.storage.MrtAssetRepository
+
+class MrtRecordingActivity : AppCompatActivity() {
+
+    private lateinit var spinnerLine: Spinner
+    private lateinit var spinnerDirection: Spinner
+    private lateinit var spinnerBoarding: Spinner
+    private lateinit var cbCalibration: CheckBox
+    private lateinit var btnStart: Button
+    private lateinit var btnStop: Button
+    private lateinit var tvStatus: TextView
+    private var stationIds: List<String> = emptyList()
+
+    private val permLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val fineOk = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        if (!fineOk) {
+            Toast.makeText(this, "Fine location permission is required for MRT GPS recording.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val statusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            renderStatusIntent(intent)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_mrt_recording)
+
+        spinnerLine = findViewById(R.id.spinnerLine)
+        spinnerDirection = findViewById(R.id.spinnerDirection)
+        spinnerBoarding = findViewById(R.id.spinnerBoarding)
+        cbCalibration = findViewById(R.id.cbCalibration)
+        btnStart = findViewById(R.id.btnStartRecording)
+        btnStop = findViewById(R.id.btnStopRecording)
+        tvStatus = findViewById(R.id.tvRecordingStatus)
+
+        val net = MrtAssetRepository.loadNetwork(this)
+        val lines = net.lines.keys.sorted()
+        spinnerLine.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, lines)
+        spinnerDirection.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            listOf("Auto-detect", "forward", "reverse")
+        )
+
+        val operational = net.stations.values
+            .filter { it.operationalStatus == "operational" }
+            .sortedBy { it.stationId }
+        stationIds = listOf("") + operational.map { it.stationId }
+        val stationLabels = listOf("(Optional Boarding Station)") + operational.map { "${it.stationId} — ${it.stationName}" }
+        spinnerBoarding.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, stationLabels)
+
+        btnStart.setOnClickListener {
+            if (!hasRequiredPermissions()) {
+                requestPermissions()
+                return@setOnClickListener
+            }
+            val line = spinnerLine.selectedItem.toString()
+            val dirSel = spinnerDirection.selectedItem.toString()
+            val dir = if (dirSel == "Auto-detect") null else dirSel
+            val boardIdx = spinnerBoarding.selectedItemPosition
+            val boardId = if (boardIdx > 0) stationIds[boardIdx] else null
+            val mode = if (cbCalibration.isChecked) "calibration" else "automatic"
+
+            val svc = Intent(this, MrtRecordingService::class.java).apply {
+                action = MrtRecordingService.ACTION_START
+                putExtra(MrtRecordingService.EXTRA_LINE_CODE, line)
+                putExtra(MrtRecordingService.EXTRA_DIRECTION, dir)
+                putExtra(MrtRecordingService.EXTRA_BOARDING_ID, boardId)
+                putExtra(MrtRecordingService.EXTRA_MODE, mode)
+            }
+            ContextCompat.startForegroundService(this, svc)
+        }
+
+        btnStop.setOnClickListener {
+            startService(Intent(this, MrtRecordingService::class.java).apply {
+                action = MrtRecordingService.ACTION_STOP
+            })
+        }
+
+        findViewById<Button>(R.id.btnManualConfirm).setOnClickListener {
+            val boardIdx = spinnerBoarding.selectedItemPosition
+            val stnId = if (boardIdx > 0) stationIds[boardIdx] else null
+            startService(Intent(this, MrtRecordingService::class.java).apply {
+                action = MrtRecordingService.ACTION_MANUAL_CONFIRM
+                putExtra(MrtRecordingService.EXTRA_STATION_ID, stnId)
+            })
+            Toast.makeText(this, "Manual ground-truth mark recorded.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(MrtRecordingService.ACTION_STATUS_BROADCAST)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(statusReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(statusReceiver, filter)
+        }
+        if (MrtRecordingService.isRecording) {
+            btnStart.isEnabled = false
+            btnStop.isEnabled = true
+            startService(Intent(this, MrtRecordingService::class.java).apply {
+                action = MrtRecordingService.ACTION_REQUEST_STATUS
+            })
+        } else {
+            btnStart.isEnabled = true
+            btnStop.isEnabled = false
+            tvStatus.text = "Status: IDLE\nSelect line and press Start Recording."
+        }
+    }
+
+    override fun onStop() {
+        unregisterReceiver(statusReceiver)
+        super.onStop()
+    }
+
+    private fun renderStatusIntent(intent: Intent) {
+        val rec = intent.getBooleanExtra("is_recording", false)
+        btnStart.isEnabled = !rec
+        btnStop.isEnabled = rec
+        if (!rec) {
+            tvStatus.text = "Status: IDLE\nRecording stopped and saved locally."
+            return
+        }
+        val elapsed = intent.getLongExtra("elapsed_s", 0L)
+        val mins = elapsed / 60L
+        val secs = elapsed % 60L
+        val latest = intent.getStringExtra("latest_station") ?: "-"
+        val next = intent.getStringExtra("next_station") ?: "-"
+        val gpsOk = intent.getBooleanExtra("gps_available", false)
+        val gpsFixes = intent.getIntExtra("gps_fix_count", 0)
+        val samples = intent.getLongExtra("sample_count", 0L)
+        val accelHz = intent.getDoubleExtra("accel_hz", 0.0)
+        val stnEvents = intent.getIntExtra("recorded_stations", 0)
+        val bat = if (intent.hasExtra("battery_pct")) "${intent.getFloatExtra("battery_pct", 0f).toInt()}%" else "--"
+
+        val gpsLine = if (intent.hasExtra("last_lat") && intent.hasExtra("last_lon")) {
+            val lat = intent.getDoubleExtra("last_lat", 0.0)
+            val lon = intent.getDoubleExtra("last_lon", 0.0)
+            val acc = if (intent.hasExtra("last_accuracy_m")) "±${"%.1f".format(intent.getDoubleExtra("last_accuracy_m", 0.0))} m" else ""
+            val spd = if (intent.hasExtra("last_speed_mps")) "${"%.1f".format(intent.getDoubleExtra("last_speed_mps", 0.0))} m/s" else ""
+            "GPS: ${if (gpsOk) "OK" else "Stale"} ($gpsFixes fixes)\n  ${"%.5f".format(lat)}, ${"%.5f".format(lon)} ($acc $spd)"
+        } else {
+            "GPS: Searching satellites ($gpsFixes fixes)\n  Move near window or outdoors for satellite fix"
+        }
+
+        tvStatus.text = buildString {
+            appendLine("Status: RECORDING ●")
+            appendLine("Elapsed: ${"%02d:%02d".format(mins, secs)} (${elapsed}s) | Battery: $bat")
+            appendLine(gpsLine)
+            appendLine("IMU: $samples samples (~${"%.1f".format(accelHz)} Hz accel)")
+            appendLine("Latest station: $latest | Next: $next")
+            append("Station events: $stnEvents")
+        }
+    }
+
+    private fun hasRequiredPermissions(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val notif = if (Build.VERSION.SDK_INT >= 33) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else true
+        return fine && notif
+    }
+
+    private fun requestPermissions() {
+        val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permLauncher.launch(perms.toTypedArray())
+    }
+}

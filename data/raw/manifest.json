@@ -1,0 +1,60 @@
+{
+  "fetched_at_utc": "2026-12-03T07:29:07.517552+00:00",
+  "sources": [
+    {
+      "id": "lta_train_station_shp",
+      "name": "LTA Rapid Transit System Station Polygon Shapefile (Sep 2026)",
+      "url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
+      "filename": "TrainStation_Sep2026.zip",
+      "bytes": 256104,
+      "sha256": "f6d745bfd3f23af5656f58cbc1cd264e8185f61ec38ac786406a9e2958b2b8f4",
+      "last_modified": "Thu, 03 Dec 2026 06:57:24 GMT",
+      "source_org": "Land Transport Authority (LTA DataMall)",
+      "licence": "Singapore Open Data Licence v1.0 / LTA DataMall Terms"
+    },
+    {
+      "id": "lta_train_station_exit_shp",
+      "name": "LTA Train Station Exit Point Shapefile (Jul 2026)",
+      "url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStationExit.zip",
+      "filename": "TrainStationExit.zip",
+      "bytes": 26122,
+      "sha256": "3f4a2a3ea3908ff4b8642aa4665a14543ab6a1d0901227c170ccc40c44bb53ba",
+      "last_modified": "Thu, 03 Dec 2026 07:13:42 GMT",
+      "source_org": "Land Transport Authority (LTA DataMall)",
+      "licence": "Singapore Open Data Licence v1.0 / LTA DataMall Terms"
+    },
+    {
+      "id": "lta_train_line_codes_xlsx",
+      "name": "LTA Train Line Codes and Directions",
+      "url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/PublicTransportRelated/Train%20Line%20Codes.xlsx",
+      "filename": "Train_Line_Codes.xlsx",
+      "bytes": 13012,
+      "sha256": "7f189d4c501b2642a1c66d5cd75f3c87d1f1f39e6d078f835cee4437379aa94d",
+      "last_modified": "Mon, 23 Nov 2026 06:01:12 GMT",
+      "source_org": "Land Transport Authority (LTA DataMall)",
+      "licence": "Singapore Open Data Licence v1.0 / LTA DataMall Terms"
+    },
+    {
+      "id": "lta_train_station_codes_xls",
+      "name": "LTA Train Station Codes and Chinese Names",
+      "url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/Train%20Station%20Codes%20and%20Chinese%20Names.zip",
+      "filename": "Train_Station_Codes_and_Chinese_Names.zip",
+      "bytes": 16598,
+      "sha256": "2d518f326e0e76444722caa96e784b5b86f8767652a2f730417294f1b4c4f2b6",
+      "last_modified": "Thu, 03 Dec 2026 07:20:15 GMT",
+      "source_org": "Land Transport Authority (LTA DataMall)",
+      "licence": "Singapore Open Data Licence v1.0 / LTA DataMall Terms"
+    },
+    {
+      "id": "datagovsg_mrt_station_exits",
+      "name": "LTA MRT Station Exit (GEOJSON)",
+      "url": "https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view",
+      "filename": "lta_mrt_station_exits_datagovsg.geojson",
+      "bytes": 213480,
+      "sha256": "7a57cb14cf7c621203938e944f99b41891284e5e67876c43d9f8f3ee3aa88ee6",
+      "last_updated_at": "2026-10-18T10:06:43+08:00",
+      "source_org": "Land Transport Authority",
+      "licence": "Singapore Open Data Licence v1.0"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+package org.pmis.collectors
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.SystemClock
+import org.pmis.core.MotionSample
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+
+/**
+ * Configurable 25-50 Hz AOSP SensorManager collector with per-sensor rate limiting,
+ * FIFO batching, and achieved-rate telemetry.
+ */
+class MotionSensorCollector(
+    context: Context,
+    private val targetHz: Int = 50,
+    private val maxReportLatencyUs: Int = 1_000_000,
+    private val onFlushBatch: (List<MotionSample>) -> Unit
+) : SensorEventListener {
+
+    private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val buffer = ConcurrentLinkedQueue<MotionSample>()
+    private val lastAcceptedNs = ConcurrentHashMap<String, Long>()
+    private val minIntervalNs: Long = (1_000_000_000L / targetHz.coerceIn(1, 200))
+    private var started = false
+    private var startElapsedNs: Long = 0L
+
+    @Volatile
+    var sampleCount: Long = 0L
+        private set
+
+    @Volatile
+    var accelCount: Long = 0L
+        private set
+
+    @Volatile
+    var droppedCount: Int = 0
+        private set
+
+    fun start() {
+        if (started) return
+        startElapsedNs = SystemClock.elapsedRealtimeNanos()
+        lastAcceptedNs.clear()
+        sampleCount = 0L
+        accelCount = 0L
+        droppedCount = 0
+        val periodUs = (1_000_000 / targetHz.coerceIn(1, 200))
+        val types = listOf(
+            Sensor.TYPE_ACCELEROMETER,
+            Sensor.TYPE_LINEAR_ACCELERATION,
+            Sensor.TYPE_GYROSCOPE,
+            Sensor.TYPE_GRAVITY,
+            Sensor.TYPE_MAGNETIC_FIELD
+        )
+        for (t in types) {
+            sensorManager.getDefaultSensor(t)?.let { sensor ->
+                sensorManager.registerListener(this, sensor, periodUs, maxReportLatencyUs)
+            }
+        }
+        started = true
+    }
+
+    fun stop() {
+        if (!started) return
+        sensorManager.unregisterListener(this)
+        flush()
+        started = false
+    }
+
+    fun achievedAccelHz(): Double {
+        if (!started || startElapsedNs == 0L) return 0.0
+        val elapsedS = (SystemClock.elapsedRealtimeNanos() - startElapsedNs) / 1_000_000_000.0
+        return if (elapsedS > 0.5) accelCount / elapsedS else 0.0
+    }
+
+    fun flush() {
+        if (buffer.isEmpty()) return
+        val drained = mutableListOf<MotionSample>()
+        while (true) {
+            val item = buffer.poll() ?: break
+            drained.add(item)
+        }
+        if (drained.isNotEmpty()) {
+            onFlushBatch(drained)
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val label = when (event.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> "accelerometer"
+            Sensor.TYPE_LINEAR_ACCELERATION -> "linear_acceleration"
+            Sensor.TYPE_GYROSCOPE -> "gyroscope"
+            Sensor.TYPE_GRAVITY -> "gravity"
+            Sensor.TYPE_MAGNETIC_FIELD -> "magnetometer"
+            else -> return
+        }
+        if (event.values.size < 3) return
+        val eventElapsedNs = event.timestamp
+        val prevNs = lastAcceptedNs[label]
+        // Enforce targetHz ceiling so 100-200 Hz OEM sensors do not bloat SQLite storage
+        if (prevNs != null && (eventElapsedNs - prevNs) < (minIntervalNs * 9L / 10L)) {
+            return
+        }
+        lastAcceptedNs[label] = eventElapsedNs
+
+        val nowElapsedNs = SystemClock.elapsedRealtimeNanos()
+        val nowUtcMs = System.currentTimeMillis()
+        val deltaMs = (eventElapsedNs - nowElapsedNs) / 1_000_000L
+        val sample = MotionSample(
+            sensorType = label,
+            utcEpochMs = nowUtcMs + deltaMs,
+            elapsedRealtimeNs = eventElapsedNs,
+            x = event.values[0],
+            y = event.values[1],
+            z = event.values[2],
+            accuracyStatus = event.accuracy
+        )
+        if (buffer.size > 10_000) {
+            buffer.poll()
+            droppedCount++
+        }
+        buffer.add(sample)
+        sampleCount++
+        if (label == "accelerometer") accelCount++
+        if (buffer.size >= 100) {
+            flush()
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+}

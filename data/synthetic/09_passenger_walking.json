@@ -1,0 +1,4012 @@
+{
+  "scenario": "09_passenger_walking",
+  "is_synthetic": true,
+  "synthetic_disclaimer": "SYNTHETIC TEST FIXTURE \u2014 NOT REAL FIELD OBSERVATIONS",
+  "line_code": "EWL",
+  "direction_hint": null,
+  "station_sequence": [],
+  "ground_truth": [],
+  "locations": [],
+  "motions": [
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000000,
+      "elapsed_realtime_ns": 10000000000,
+      "x": 0.4,
+      "y": 0.2,
+      "z": 9.81
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000040,
+      "elapsed_realtime_ns": 10040000000,
+      "x": 0.7584722912847606,
+      "y": 0.43898152752317365,
+      "z": 11.004907637615869
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000080,
+      "elapsed_realtime_ns": 10080000000,
+      "x": 1.0367446155594036,
+      "y": 0.6244964103729358,
+      "z": 11.932482051864678
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000120,
+      "elapsed_realtime_ns": 10120000000,
+      "x": 1.172559912043388,
+      "y": 0.7150399413622586,
+      "z": 12.385199706811294
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000160,
+      "elapsed_realtime_ns": 10160000000,
+      "x": 1.1355326179964345,
+      "y": 0.6903550786642896,
+      "z": 12.261775393321448
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000200,
+      "elapsed_realtime_ns": 10200000000,
+      "x": 0.933946742624377,
+      "y": 0.5559644950829181,
+      "z": 11.589822475414591
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000240,
+      "elapsed_realtime_ns": 10240000000,
+      "x": 0.6129025097035139,
+      "y": 0.3419350064690092,
+      "z": 10.519675032345047
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000280,
+      "elapsed_realtime_ns": 10280000000,
+      "x": 0.2442262151987624,
+      "y": 0.09615081013250824,
+      "z": 9.290754050662542
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000320,
+      "elapsed_realtime_ns": 10320000000,
+      "x": -0.08959926180674627,
+      "y": -0.12639950787116422,
+      "z": 8.17800246064418
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000360,
+      "elapsed_realtime_ns": 10360000000,
+      "x": -0.31388811464431565,
+      "y": -0.2759254097628771,
+      "z": 7.430372951185615
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000400,
+      "elapsed_realtime_ns": 10400000000,
+      "x": -0.3784608481740518,
+      "y": -0.31897389878270127,
+      "z": 7.215130506086494
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000440,
+      "elapsed_realtime_ns": 10440000000,
+      "x": -0.2688707918310488,
+      "y": -0.2459138612206992,
+      "z": 7.5804306938965045
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000480,
+      "elapsed_realtime_ns": 10480000000,
+      "x": -0.00963621136981091,
+      "y": -0.07309080757987396,
+      "z": 8.44454596210063
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000520,
+      "elapsed_realtime_ns": 10520000000,
+      "x": 0.3412450916882125,
+      "y": 0.160830061125475,
+      "z": 9.614150305627376
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000560,
+      "elapsed_realtime_ns": 10560000000,
+      "x": 0.7052714601330183,
+      "y": 0.4035143067553455,
+      "z": 10.827571533776728
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000600,
+      "elapsed_realtime_ns": 10600000000,
+      "x": 1.001000329365115,
+      "y": 0.6006668862434101,
+      "z": 11.81333443121705
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000640,
+      "elapsed_realtime_ns": 10640000000,
+      "x": 1.162269136383191,
+      "y": 0.7081794242554607,
+      "z": 12.350897121277303
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000680,
+      "elapsed_realtime_ns": 10680000000,
+      "x": 1.1529976782899536,
+      "y": 0.7019984521933023,
+      "z": 12.319992260966512
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000720,
+      "elapsed_realtime_ns": 10720000000,
+      "x": 0.9752602315393758,
+      "y": 0.5835068210262506,
+      "z": 11.727534105131253
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000760,
+      "elapsed_realtime_ns": 10760000000,
+      "x": 0.6688214800761232,
+      "y": 0.3792143200507488,
+      "z": 10.706071600253745
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000800,
+      "elapsed_realtime_ns": 10800000000,
+      "x": 0.3022400778198422,
+      "y": 0.13482671854656145,
+      "z": 9.484133592732809
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000840,
+      "elapsed_realtime_ns": 10840000000,
+      "x": -0.042469780318869665,
+      "y": -0.0949798535459131,
+      "z": 8.335100732270435
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000880,
+      "elapsed_realtime_ns": 10880000000,
+      "x": -0.2881871566192634,
+      "y": -0.2587914377461757,
+      "z": 7.516042811269122
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000920,
+      "elapsed_realtime_ns": 10920000000,
+      "x": -0.3799384144789766,
+      "y": -0.31995894298598443,
+      "z": 7.210205285070078
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720000960,
+      "elapsed_realtime_ns": 10960000000,
+      "x": -0.29719631083798603,
+      "y": -0.2647975405586574,
+      "z": 7.486012297206713
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001000,
+      "elapsed_realtime_ns": 11000000000,
+      "x": -0.05847249678812927,
+      "y": -0.10564833119208622,
+      "z": 8.28175834403957
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001040,
+      "elapsed_realtime_ns": 11040000000,
+      "x": 0.28282404048580956,
+      "y": 0.12188269365720635,
+      "z": 9.419413468286033
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001080,
+      "elapsed_realtime_ns": 11080000000,
+      "x": 0.6503360156496237,
+      "y": 0.3668906770997492,
+      "z": 10.644453385498746
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001120,
+      "elapsed_realtime_ns": 11120000000,
+      "x": 0.9618410394125679,
+      "y": 0.574560692941712,
+      "z": 11.68280346470856
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001160,
+      "elapsed_realtime_ns": 11160000000,
+      "x": 1.1476469954335526,
+      "y": 0.6984313302890351,
+      "z": 12.302156651445177
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001200,
+      "elapsed_realtime_ns": 11200000000,
+      "x": 1.1661840555683773,
+      "y": 0.7107893703789183,
+      "z": 12.363946851894593
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001240,
+      "elapsed_realtime_ns": 11240000000,
+      "x": 1.0133049770665634,
+      "y": 0.6088699847110421,
+      "z": 11.854349923555212
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001280,
+      "elapsed_realtime_ns": 11280000000,
+      "x": 0.7232129531747622,
+      "y": 0.41547530211650807,
+      "z": 10.887376510582541
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001320,
+      "elapsed_realtime_ns": 11320000000,
+      "x": 0.3608094318197799,
+      "y": 0.17387295454651994,
+      "z": 9.6793647727326
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001360,
+      "elapsed_realtime_ns": 11360000000,
+      "x": 0.00717390272410523,
+      "y": -0.061884064850596554,
+      "z": 8.500579675747018
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001400,
+      "elapsed_realtime_ns": 11400000000,
+      "x": -0.2585757818915706,
+      "y": -0.2390505212610471,
+      "z": 7.614747393694765
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001440,
+      "elapsed_realtime_ns": 11440000000,
+      "x": -0.37698421513167446,
+      "y": -0.3179894767544496,
+      "z": 7.220052616227752
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001480,
+      "elapsed_realtime_ns": 11480000000,
+      "x": -0.3215602213308778,
+      "y": -0.28104014755391854,
+      "z": 7.404799262230408
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001520,
+      "elapsed_realtime_ns": 11520000000,
+      "x": -0.10470365002416626,
+      "y": -0.1364691000161109,
+      "z": 8.127654499919446
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001560,
+      "elapsed_realtime_ns": 11560000000,
+      "x": 0.22506880645948202,
+      "y": 0.08337920430632134,
+      "z": 9.226896021531607
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001600,
+      "elapsed_realtime_ns": 11600000000,
+      "x": 0.5939781119885879,
+      "y": 0.3293187413257252,
+      "z": 10.456593706628626
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001640,
+      "elapsed_realtime_ns": 11640000000,
+      "x": 0.9194892565987142,
+      "y": 0.5463261710658095,
+      "z": 11.541630855329048
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001680,
+      "elapsed_realtime_ns": 11680000000,
+      "x": 1.1287765751161571,
+      "y": 0.685851050077438,
+      "z": 12.23925525038719
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001720,
+      "elapsed_realtime_ns": 11720000000,
+      "x": 1.1750168222056068,
+      "y": 0.7166778814704047,
+      "z": 12.393389407352023
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001760,
+      "elapsed_realtime_ns": 11760000000,
+      "x": 1.047864801372734,
+      "y": 0.6319098675818227,
+      "z": 11.969549337909115
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001800,
+      "elapsed_realtime_ns": 11800000000,
+      "x": 0.775767865799339,
+      "y": 0.4505119105328927,
+      "z": 11.062559552664464
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001840,
+      "elapsed_realtime_ns": 11840000000,
+      "x": 0.4196014744458027,
+      "y": 0.21306764963053512,
+      "z": 9.875338248152676
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001880,
+      "elapsed_realtime_ns": 11880000000,
+      "x": 0.059049702012272776,
+      "y": -0.02730019865848482,
+      "z": 8.673499006707576
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001920,
+      "elapsed_realtime_ns": 11920000000,
+      "x": -0.22522224819928283,
+      "y": -0.2168148321328553,
+      "z": 7.725925839335725
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720001960,
+      "elapsed_realtime_ns": 11960000000,
+      "x": -0.3696150364821371,
+      "y": -0.3130766909880914,
+      "z": 7.244616545059543
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002000,
+      "elapsed_realtime_ns": 12000000000,
+      "x": -0.3418240827102199,
+      "y": -0.29454938847348,
+      "z": 7.3372530576326005
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002040,
+      "elapsed_realtime_ns": 12040000000,
+      "x": -0.14806697644310352,
+      "y": -0.1653779842954024,
+      "z": 7.983110078522989
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002080,
+      "elapsed_realtime_ns": 12080000000,
+      "x": 0.16830756636991281,
+      "y": 0.04553837757994186,
+      "z": 9.03769188789971
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002120,
+      "elapsed_realtime_ns": 12120000000,
+      "x": 0.5365179860007143,
+      "y": 0.2910119906671429,
+      "z": 10.265059953335715
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002160,
+      "elapsed_realtime_ns": 12160000000,
+      "x": 0.8741856322017928,
+      "y": 0.5161237548011952,
+      "z": 11.390618774005976
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002200,
+      "elapsed_realtime_ns": 12200000000,
+      "x": 1.1057651009234952,
+      "y": 0.6705100672823301,
+      "z": 12.162550336411652
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002240,
+      "elapsed_realtime_ns": 12240000000,
+      "x": 1.1794457886596597,
+      "y": 0.7196305257731064,
+      "z": 12.408152628865533
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002280,
+      "elapsed_realtime_ns": 12280000000,
+      "x": 1.0787433286422312,
+      "y": 0.6524955524281542,
+      "z": 12.072477762140771
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002320,
+      "elapsed_realtime_ns": 12320000000,
+      "x": 0.8261875904527327,
+      "y": 0.4841250603018218,
+      "z": 11.230625301509109
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002360,
+      "elapsed_realtime_ns": 12360000000,
+      "x": 0.4782821375839491,
+      "y": 0.2521880917226328,
+      "z": 10.070940458613164
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002400,
+      "elapsed_realtime_ns": 12400000000,
+      "x": 0.1128628489059536,
+      "y": 0.00857523260396903,
+      "z": 8.852876163019845
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002440,
+      "elapsed_realtime_ns": 12440000000,
+      "x": -0.18831607697416042,
+      "y": -0.19221071798277367,
+      "z": 7.848946410086132
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002480,
+      "elapsed_realtime_ns": 12480000000,
+      "x": -0.35787275167344523,
+      "y": -0.3052485011156301,
+      "z": 7.28375749442185
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002520,
+      "elapsed_realtime_ns": 12520000000,
+      "x": -0.3578727516734457,
+      "y": -0.30524850111563057,
+      "z": 7.283757494421848
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002560,
+      "elapsed_realtime_ns": 12560000000,
+      "x": -0.18831607697416164,
+      "y": -0.1922107179827745,
+      "z": 7.848946410086128
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002600,
+      "elapsed_realtime_ns": 12600000000,
+      "x": 0.11286284890595188,
+      "y": 0.00857523260396792,
+      "z": 8.85287616301984
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002640,
+      "elapsed_realtime_ns": 12640000000,
+      "x": 0.47828213758394733,
+      "y": 0.25218809172263157,
+      "z": 10.070940458613158
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002680,
+      "elapsed_realtime_ns": 12680000000,
+      "x": 0.8261875904527312,
+      "y": 0.4841250603018208,
+      "z": 11.230625301509104
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002720,
+      "elapsed_realtime_ns": 12720000000,
+      "x": 1.0787433286422314,
+      "y": 0.6524955524281544,
+      "z": 12.072477762140773
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002760,
+      "elapsed_realtime_ns": 12760000000,
+      "x": 1.1794457886596597,
+      "y": 0.7196305257731064,
+      "z": 12.408152628865533
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002800,
+      "elapsed_realtime_ns": 12800000000,
+      "x": 1.105765100923497,
+      "y": 0.6705100672823314,
+      "z": 12.162550336411657
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002840,
+      "elapsed_realtime_ns": 12840000000,
+      "x": 0.874185632201792,
+      "y": 0.5161237548011948,
+      "z": 11.390618774005974
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002880,
+      "elapsed_realtime_ns": 12880000000,
+      "x": 0.5365179860007161,
+      "y": 0.2910119906671441,
+      "z": 10.26505995333572
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002920,
+      "elapsed_realtime_ns": 12920000000,
+      "x": 0.16830756636991456,
+      "y": 0.045538377579943,
+      "z": 9.037691887899715
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720002960,
+      "elapsed_realtime_ns": 12960000000,
+      "x": -0.1480669764431004,
+      "y": -0.1653779842954003,
+      "z": 7.983110078523
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003000,
+      "elapsed_realtime_ns": 13000000000,
+      "x": -0.34182408271022025,
+      "y": -0.29454938847348017,
+      "z": 7.3372530576326
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003040,
+      "elapsed_realtime_ns": 13040000000,
+      "x": -0.3696150364821369,
+      "y": -0.3130766909880914,
+      "z": 7.244616545059544
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003080,
+      "elapsed_realtime_ns": 13080000000,
+      "x": -0.22522224819928394,
+      "y": -0.21681483213285596,
+      "z": 7.725925839335721
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003120,
+      "elapsed_realtime_ns": 13120000000,
+      "x": 0.05904970201227111,
+      "y": -0.02730019865848593,
+      "z": 8.673499006707571
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003160,
+      "elapsed_realtime_ns": 13160000000,
+      "x": 0.41960147444580087,
+      "y": 0.21306764963053393,
+      "z": 9.87533824815267
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003200,
+      "elapsed_realtime_ns": 13200000000,
+      "x": 0.7757678657993399,
+      "y": 0.45051191053289324,
+      "z": 11.062559552664467
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003240,
+      "elapsed_realtime_ns": 13240000000,
+      "x": 1.0478648013727345,
+      "y": 0.6319098675818231,
+      "z": 11.969549337909115
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003280,
+      "elapsed_realtime_ns": 13280000000,
+      "x": 1.175016822205606,
+      "y": 0.716677881470404,
+      "z": 12.393389407352021
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003320,
+      "elapsed_realtime_ns": 13320000000,
+      "x": 1.1287765751161578,
+      "y": 0.6858510500774386,
+      "z": 12.239255250387194
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003360,
+      "elapsed_realtime_ns": 13360000000,
+      "x": 0.9194892565987177,
+      "y": 0.5463261710658118,
+      "z": 11.541630855329059
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003400,
+      "elapsed_realtime_ns": 13400000000,
+      "x": 0.5939781119885895,
+      "y": 0.32931874132572636,
+      "z": 10.456593706628633
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003440,
+      "elapsed_realtime_ns": 13440000000,
+      "x": 0.2250688064594865,
+      "y": 0.08337920430632431,
+      "z": 9.226896021531623
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003480,
+      "elapsed_realtime_ns": 13480000000,
+      "x": -0.10470365002416693,
+      "y": -0.13646910001611134,
+      "z": 8.127654499919444
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003520,
+      "elapsed_realtime_ns": 13520000000,
+      "x": -0.32156022133087714,
+      "y": -0.2810401475539181,
+      "z": 7.40479926223041
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003560,
+      "elapsed_realtime_ns": 13560000000,
+      "x": -0.3769842151316747,
+      "y": -0.31798947675444983,
+      "z": 7.220052616227751
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003600,
+      "elapsed_realtime_ns": 13600000000,
+      "x": -0.25857578189157304,
+      "y": -0.23905052126104875,
+      "z": 7.614747393694756
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003640,
+      "elapsed_realtime_ns": 13640000000,
+      "x": 0.007173902724108394,
+      "y": -0.06188406485059439,
+      "z": 8.500579675747028
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003680,
+      "elapsed_realtime_ns": 13680000000,
+      "x": 0.36080943181978087,
+      "y": 0.17387295454652058,
+      "z": 9.679364772732603
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003720,
+      "elapsed_realtime_ns": 13720000000,
+      "x": 0.7232129531747618,
+      "y": 0.41547530211650785,
+      "z": 10.88737651058254
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003760,
+      "elapsed_realtime_ns": 13760000000,
+      "x": 1.013304977066562,
+      "y": 0.6088699847110415,
+      "z": 11.854349923555208
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003800,
+      "elapsed_realtime_ns": 13800000000,
+      "x": 1.166184055568377,
+      "y": 0.7107893703789179,
+      "z": 12.363946851894589
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003840,
+      "elapsed_realtime_ns": 13840000000,
+      "x": 1.147646995433554,
+      "y": 0.698431330289036,
+      "z": 12.30215665144518
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003880,
+      "elapsed_realtime_ns": 13880000000,
+      "x": 0.96184103941257,
+      "y": 0.5745606929417134,
+      "z": 11.682803464708567
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003920,
+      "elapsed_realtime_ns": 13920000000,
+      "x": 0.650336015649623,
+      "y": 0.3668906770997486,
+      "z": 10.644453385498743
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720003960,
+      "elapsed_realtime_ns": 13960000000,
+      "x": 0.28282404048580995,
+      "y": 0.12188269365720661,
+      "z": 9.419413468286034
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004000,
+      "elapsed_realtime_ns": 14000000000,
+      "x": -0.058472496788127826,
+      "y": -0.10564833119208522,
+      "z": 8.281758344039574
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004040,
+      "elapsed_realtime_ns": 14040000000,
+      "x": -0.2971963108379846,
+      "y": -0.2647975405586564,
+      "z": 7.4860122972067185
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004080,
+      "elapsed_realtime_ns": 14080000000,
+      "x": -0.3799384144789766,
+      "y": -0.31995894298598443,
+      "z": 7.210205285070078
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004120,
+      "elapsed_realtime_ns": 14120000000,
+      "x": -0.2881871566192631,
+      "y": -0.2587914377461754,
+      "z": 7.5160428112691235
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004160,
+      "elapsed_realtime_ns": 14160000000,
+      "x": -0.04246978031887,
+      "y": -0.09497985354591332,
+      "z": 8.335100732270433
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004200,
+      "elapsed_realtime_ns": 14200000000,
+      "x": 0.30224007781984175,
+      "y": 0.13482671854656114,
+      "z": 9.484133592732807
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004240,
+      "elapsed_realtime_ns": 14240000000,
+      "x": 0.6688214800761214,
+      "y": 0.3792143200507477,
+      "z": 10.706071600253738
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004280,
+      "elapsed_realtime_ns": 14280000000,
+      "x": 0.9752602315393774,
+      "y": 0.5835068210262516,
+      "z": 11.727534105131259
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004320,
+      "elapsed_realtime_ns": 14320000000,
+      "x": 1.152997678289954,
+      "y": 0.7019984521933027,
+      "z": 12.319992260966515
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004360,
+      "elapsed_realtime_ns": 14360000000,
+      "x": 1.162269136383191,
+      "y": 0.7081794242554607,
+      "z": 12.350897121277303
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004400,
+      "elapsed_realtime_ns": 14400000000,
+      "x": 1.001000329365116,
+      "y": 0.6006668862434106,
+      "z": 11.813334431217054
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004440,
+      "elapsed_realtime_ns": 14440000000,
+      "x": 0.7052714601330141,
+      "y": 0.40351430675534283,
+      "z": 10.827571533776714
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004480,
+      "elapsed_realtime_ns": 14480000000,
+      "x": 0.3412450916882095,
+      "y": 0.160830061125473,
+      "z": 9.614150305627366
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004520,
+      "elapsed_realtime_ns": 14520000000,
+      "x": -0.009636211369807579,
+      "y": -0.07309080757987174,
+      "z": 8.444545962100642
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004560,
+      "elapsed_realtime_ns": 14560000000,
+      "x": -0.26887079183104634,
+      "y": -0.24591386122069764,
+      "z": 7.5804306938965125
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004600,
+      "elapsed_realtime_ns": 14600000000,
+      "x": -0.37846084817405146,
+      "y": -0.31897389878270094,
+      "z": 7.215130506086496
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004640,
+      "elapsed_realtime_ns": 14640000000,
+      "x": -0.3138881146443183,
+      "y": -0.2759254097628789,
+      "z": 7.430372951185606
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004680,
+      "elapsed_realtime_ns": 14680000000,
+      "x": -0.08959926180674788,
+      "y": -0.12639950787116527,
+      "z": 8.178002460644175
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004720,
+      "elapsed_realtime_ns": 14720000000,
+      "x": 0.2442262151987596,
+      "y": 0.09615081013250637,
+      "z": 9.290754050662532
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004760,
+      "elapsed_realtime_ns": 14760000000,
+      "x": 0.6129025097035098,
+      "y": 0.34193500646900654,
+      "z": 10.519675032345033
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004800,
+      "elapsed_realtime_ns": 14800000000,
+      "x": 0.9339467426243735,
+      "y": 0.5559644950829157,
+      "z": 11.589822475414579
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004840,
+      "elapsed_realtime_ns": 14840000000,
+      "x": 1.135532617996434,
+      "y": 0.6903550786642894,
+      "z": 12.261775393321447
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004880,
+      "elapsed_realtime_ns": 14880000000,
+      "x": 1.172559912043388,
+      "y": 0.7150399413622588,
+      "z": 12.385199706811294
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004920,
+      "elapsed_realtime_ns": 14920000000,
+      "x": 1.036744615559405,
+      "y": 0.6244964103729367,
+      "z": 11.932482051864683
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720004960,
+      "elapsed_realtime_ns": 14960000000,
+      "x": 0.7584722912847637,
+      "y": 0.4389815275231758,
+      "z": 11.00490763761588
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005000,
+      "elapsed_realtime_ns": 15000000000,
+      "x": 0.40000000000000463,
+      "y": 0.20000000000000306,
+      "z": 9.810000000000016
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005040,
+      "elapsed_realtime_ns": 15040000000,
+      "x": 0.04152770871523953,
+      "y": -0.03898152752317366,
+      "z": 8.615092362384132
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005080,
+      "elapsed_realtime_ns": 15080000000,
+      "x": -0.23674461555940285,
+      "y": -0.22449641037293527,
+      "z": 7.687517948135325
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005120,
+      "elapsed_realtime_ns": 15120000000,
+      "x": -0.37255991204338756,
+      "y": -0.3150399413622585,
+      "z": 7.234800293188709
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005160,
+      "elapsed_realtime_ns": 15160000000,
+      "x": -0.3355326179964353,
+      "y": -0.2903550786642902,
+      "z": 7.358224606678549
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005200,
+      "elapsed_realtime_ns": 15200000000,
+      "x": -0.13394674262437611,
+      "y": -0.15596449508291743,
+      "z": 8.030177524585413
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005240,
+      "elapsed_realtime_ns": 15240000000,
+      "x": 0.18709749029648676,
+      "y": 0.05806499353099115,
+      "z": 9.100324967654956
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005280,
+      "elapsed_realtime_ns": 15280000000,
+      "x": 0.555773784801237,
+      "y": 0.3038491898674913,
+      "z": 10.329245949337457
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005320,
+      "elapsed_realtime_ns": 15320000000,
+      "x": 0.8895992618067452,
+      "y": 0.5263995078711634,
+      "z": 11.441997539355818
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005360,
+      "elapsed_realtime_ns": 15360000000,
+      "x": 1.113888114644317,
+      "y": 0.675925409762878,
+      "z": 12.18962704881439
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005400,
+      "elapsed_realtime_ns": 15400000000,
+      "x": 1.1784608481740522,
+      "y": 0.7189738987827015,
+      "z": 12.404869493913507
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005440,
+      "elapsed_realtime_ns": 15440000000,
+      "x": 1.0688707918310456,
+      "y": 0.6459138612206969,
+      "z": 12.039569306103486
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005480,
+      "elapsed_realtime_ns": 15480000000,
+      "x": 0.809636211369806,
+      "y": 0.4730908075798707,
+      "z": 11.175454037899353
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005520,
+      "elapsed_realtime_ns": 15520000000,
+      "x": 0.45875490831179416,
+      "y": 0.23916993887452945,
+      "z": 10.005849694372648
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005560,
+      "elapsed_realtime_ns": 15560000000,
+      "x": 0.0947285398669892,
+      "y": -0.0035143067553405627,
+      "z": 8.792428466223297
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005600,
+      "elapsed_realtime_ns": 15600000000,
+      "x": -0.20100032936511014,
+      "y": -0.20066688624340678,
+      "z": 7.806665568782966
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005640,
+      "elapsed_realtime_ns": 15640000000,
+      "x": -0.3622691363831889,
+      "y": -0.30817942425545924,
+      "z": 7.269102878722704
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005680,
+      "elapsed_realtime_ns": 15680000000,
+      "x": -0.35299767828995354,
+      "y": -0.3019984521933024,
+      "z": 7.3000077390334885
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005720,
+      "elapsed_realtime_ns": 15720000000,
+      "x": -0.1752602315393761,
+      "y": -0.18350682102625077,
+      "z": 7.892465894868747
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005760,
+      "elapsed_realtime_ns": 15760000000,
+      "x": 0.1311785199238752,
+      "y": 0.020785679949250097,
+      "z": 8.91392839974625
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005800,
+      "elapsed_realtime_ns": 15800000000,
+      "x": 0.4977599221801547,
+      "y": 0.2651732814534365,
+      "z": 10.135866407267184
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005840,
+      "elapsed_realtime_ns": 15840000000,
+      "x": 0.8424697803188671,
+      "y": 0.4949798535459114,
+      "z": 11.284899267729557
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005880,
+      "elapsed_realtime_ns": 15880000000,
+      "x": 1.0881871566192614,
+      "y": 0.6587914377461743,
+      "z": 12.103957188730872
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005920,
+      "elapsed_realtime_ns": 15920000000,
+      "x": 1.1799384144789764,
+      "y": 0.7199589429859843,
+      "z": 12.409794714929923
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720005960,
+      "elapsed_realtime_ns": 15960000000,
+      "x": 1.0971963108379887,
+      "y": 0.6647975405586593,
+      "z": 12.133987702793297
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006000,
+      "elapsed_realtime_ns": 16000000000,
+      "x": 0.8584724967881263,
+      "y": 0.5056483311920843,
+      "z": 11.338241655960422
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006040,
+      "elapsed_realtime_ns": 16040000000,
+      "x": 0.5171759595141882,
+      "y": 0.27811730634279214,
+      "z": 10.200586531713961
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006080,
+      "elapsed_realtime_ns": 16080000000,
+      "x": 0.14966398435037537,
+      "y": 0.033109322900250204,
+      "z": 8.975546614501251
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006120,
+      "elapsed_realtime_ns": 16120000000,
+      "x": -0.16184103941256756,
+      "y": -0.17456069294171178,
+      "z": 7.9371965352914415
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006160,
+      "elapsed_realtime_ns": 16160000000,
+      "x": -0.34764699543355293,
+      "y": -0.2984313302890353,
+      "z": 7.317843348554824
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006200,
+      "elapsed_realtime_ns": 16200000000,
+      "x": -0.3661840555683774,
+      "y": -0.31078937037891835,
+      "z": 7.2560531481054085
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006240,
+      "elapsed_realtime_ns": 16240000000,
+      "x": -0.21330497706656448,
+      "y": -0.208869984711043,
+      "z": 7.7656500764447856
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006280,
+      "elapsed_realtime_ns": 16280000000,
+      "x": 0.07678704682523502,
+      "y": -0.01547530211651002,
+      "z": 8.73262348941745
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006320,
+      "elapsed_realtime_ns": 16320000000,
+      "x": 0.43919056818021557,
+      "y": 0.22612704545347703,
+      "z": 9.940635227267386
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006360,
+      "elapsed_realtime_ns": 16360000000,
+      "x": 0.7928260972758981,
+      "y": 0.4618840648505988,
+      "z": 11.119420324252994
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006400,
+      "elapsed_realtime_ns": 16400000000,
+      "x": 1.058575781891574,
+      "y": 0.6390505212610493,
+      "z": 12.005252606305248
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006440,
+      "elapsed_realtime_ns": 16440000000,
+      "x": 1.1769842151316747,
+      "y": 0.7179894767544499,
+      "z": 12.39994738377225
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006480,
+      "elapsed_realtime_ns": 16480000000,
+      "x": 1.1215602213308764,
+      "y": 0.6810401475539176,
+      "z": 12.215200737769589
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006520,
+      "elapsed_realtime_ns": 16520000000,
+      "x": 0.9047036500241741,
+      "y": 0.5364691000161161,
+      "z": 11.492345500080582
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006560,
+      "elapsed_realtime_ns": 16560000000,
+      "x": 0.5749311935405279,
+      "y": 0.3166207956936853,
+      "z": 10.393103978468426
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006600,
+      "elapsed_realtime_ns": 16600000000,
+      "x": 0.206021888011414,
+      "y": 0.07068125867427597,
+      "z": 9.16340629337138
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006640,
+      "elapsed_realtime_ns": 16640000000,
+      "x": -0.1194892565987149,
+      "y": -0.14632617106580997,
+      "z": 8.078369144670951
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006680,
+      "elapsed_realtime_ns": 16680000000,
+      "x": -0.32877657511615643,
+      "y": -0.28585105007743766,
+      "z": 7.380744749612813
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006720,
+      "elapsed_realtime_ns": 16720000000,
+      "x": -0.37501682220560695,
+      "y": -0.3166778814704046,
+      "z": 7.226610592647978
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006760,
+      "elapsed_realtime_ns": 16760000000,
+      "x": -0.2478648013727366,
+      "y": -0.23190986758182447,
+      "z": 7.650450662090878
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006800,
+      "elapsed_realtime_ns": 16800000000,
+      "x": 0.024232134200657063,
+      "y": -0.05051191053289533,
+      "z": 8.557440447335523
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006840,
+      "elapsed_realtime_ns": 16840000000,
+      "x": 0.38039852555418996,
+      "y": 0.18693235036946,
+      "z": 9.7446617518473
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006880,
+      "elapsed_realtime_ns": 16880000000,
+      "x": 0.7409502979877207,
+      "y": 0.42730019865848046,
+      "z": 10.946500993292403
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006920,
+      "elapsed_realtime_ns": 16920000000,
+      "x": 1.0252222481992852,
+      "y": 0.6168148321328568,
+      "z": 11.894074160664285
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720006960,
+      "elapsed_realtime_ns": 16960000000,
+      "x": 1.1696150364821374,
+      "y": 0.7130766909880917,
+      "z": 12.375383454940458
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007000,
+      "elapsed_realtime_ns": 17000000000,
+      "x": 1.1418240827102197,
+      "y": 0.6945493884734799,
+      "z": 12.2827469423674
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007040,
+      "elapsed_realtime_ns": 17040000000,
+      "x": 0.948066976443103,
+      "y": 0.5653779842954021,
+      "z": 11.63688992147701
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007080,
+      "elapsed_realtime_ns": 17080000000,
+      "x": 0.631692433630089,
+      "y": 0.3544616224200593,
+      "z": 10.582308112100296
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007120,
+      "elapsed_realtime_ns": 17120000000,
+      "x": 0.2634820139992875,
+      "y": 0.1089880093328583,
+      "z": 9.354940046664291
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007160,
+      "elapsed_realtime_ns": 17160000000,
+      "x": -0.07418563220178909,
+      "y": -0.1161237548011928,
+      "z": 8.229381225994036
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007200,
+      "elapsed_realtime_ns": 17200000000,
+      "x": -0.3057651009234932,
+      "y": -0.27051006728232885,
+      "z": 7.457449663588356
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007240,
+      "elapsed_realtime_ns": 17240000000,
+      "x": -0.37944578865965983,
+      "y": -0.3196305257731065,
+      "z": 7.211847371134468
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007280,
+      "elapsed_realtime_ns": 17280000000,
+      "x": -0.27874332864222795,
+      "y": -0.25249555242815197,
+      "z": 7.547522237859241
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007320,
+      "elapsed_realtime_ns": 17320000000,
+      "x": -0.026187590452727172,
+      "y": -0.0841250603018181,
+      "z": 8.38937469849091
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007360,
+      "elapsed_realtime_ns": 17360000000,
+      "x": 0.3217178624160546,
+      "y": 0.14781190827736973,
+      "z": 9.54905954138685
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007400,
+      "elapsed_realtime_ns": 17400000000,
+      "x": 0.6871371510940499,
+      "y": 0.39142476739603327,
+      "z": 10.767123836980167
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007440,
+      "elapsed_realtime_ns": 17440000000,
+      "x": 0.9883160769741611,
+      "y": 0.592210717982774,
+      "z": 11.77105358991387
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007480,
+      "elapsed_realtime_ns": 17480000000,
+      "x": 1.1578727516734455,
+      "y": 0.7052485011156304,
+      "z": 12.336242505578152
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007520,
+      "elapsed_realtime_ns": 17520000000,
+      "x": 1.1578727516734462,
+      "y": 0.7052485011156309,
+      "z": 12.336242505578154
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007560,
+      "elapsed_realtime_ns": 17560000000,
+      "x": 0.9883160769741628,
+      "y": 0.5922107179827752,
+      "z": 11.771053589913876
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007600,
+      "elapsed_realtime_ns": 17600000000,
+      "x": 0.6871371510940525,
+      "y": 0.391424767396035,
+      "z": 10.767123836980176
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007640,
+      "elapsed_realtime_ns": 17640000000,
+      "x": 0.32171786241605727,
+      "y": 0.1478119082773715,
+      "z": 9.549059541386859
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007680,
+      "elapsed_realtime_ns": 17680000000,
+      "x": -0.02618759045272495,
+      "y": -0.08412506030181666,
+      "z": 8.389374698490917
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007720,
+      "elapsed_realtime_ns": 17720000000,
+      "x": -0.2787433286422266,
+      "y": -0.2524955524281511,
+      "z": 7.547522237859245
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007760,
+      "elapsed_realtime_ns": 17760000000,
+      "x": -0.3794457886596593,
+      "y": -0.3196305257731062,
+      "z": 7.2118473711344695
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007800,
+      "elapsed_realtime_ns": 17800000000,
+      "x": -0.30576510092349907,
+      "y": -0.2705100672823328,
+      "z": 7.457449663588337
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007840,
+      "elapsed_realtime_ns": 17840000000,
+      "x": -0.07418563220179131,
+      "y": -0.11612375480119425,
+      "z": 8.229381225994029
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007880,
+      "elapsed_realtime_ns": 17880000000,
+      "x": 0.26348201399928484,
+      "y": 0.10898800933285656,
+      "z": 9.354940046664284
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007920,
+      "elapsed_realtime_ns": 17920000000,
+      "x": 0.6316924336300864,
+      "y": 0.35446162242005763,
+      "z": 10.58230811210029
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720007960,
+      "elapsed_realtime_ns": 17960000000,
+      "x": 0.9480669764431011,
+      "y": 0.5653779842954008,
+      "z": 11.636889921477003
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008000,
+      "elapsed_realtime_ns": 18000000000,
+      "x": 1.1418240827102188,
+      "y": 0.6945493884734792,
+      "z": 12.282746942367396
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008040,
+      "elapsed_realtime_ns": 18040000000,
+      "x": 1.1696150364821394,
+      "y": 0.713076690988093,
+      "z": 12.375383454940465
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008080,
+      "elapsed_realtime_ns": 18080000000,
+      "x": 1.0252222481992868,
+      "y": 0.6168148321328577,
+      "z": 11.894074160664289
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008120,
+      "elapsed_realtime_ns": 18120000000,
+      "x": 0.740950297987733,
+      "y": 0.42730019865848873,
+      "z": 10.946500993292444
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008160,
+      "elapsed_realtime_ns": 18160000000,
+      "x": 0.3803985255542037,
+      "y": 0.18693235036946915,
+      "z": 9.744661751847346
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008200,
+      "elapsed_realtime_ns": 18200000000,
+      "x": 0.02423213420066911,
+      "y": -0.05051191053288728,
+      "z": 8.557440447335564
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008240,
+      "elapsed_realtime_ns": 18240000000,
+      "x": -0.24786480137273503,
+      "y": -0.23190986758182336,
+      "z": 7.650450662090884
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008280,
+      "elapsed_realtime_ns": 18280000000,
+      "x": -0.3750168222056054,
+      "y": -0.3166778814704037,
+      "z": 7.226610592647982
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008320,
+      "elapsed_realtime_ns": 18320000000,
+      "x": -0.3287765751161573,
+      "y": -0.2858510500774383,
+      "z": 7.380744749612809
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008360,
+      "elapsed_realtime_ns": 18360000000,
+      "x": -0.11948925659872522,
+      "y": -0.14632617106581686,
+      "z": 8.078369144670916
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008400,
+      "elapsed_realtime_ns": 18400000000,
+      "x": 0.20602188801141139,
+      "y": 0.07068125867427424,
+      "z": 9.163406293371372
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008440,
+      "elapsed_realtime_ns": 18440000000,
+      "x": 0.5749311935405145,
+      "y": 0.31662079569367635,
+      "z": 10.393103978468382
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008480,
+      "elapsed_realtime_ns": 18480000000,
+      "x": 0.9047036500241635,
+      "y": 0.536469100016109,
+      "z": 11.492345500080546
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008520,
+      "elapsed_realtime_ns": 18520000000,
+      "x": 1.1215602213308755,
+      "y": 0.681040147553917,
+      "z": 12.215200737769585
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008560,
+      "elapsed_realtime_ns": 18560000000,
+      "x": 1.176984215131674,
+      "y": 0.7179894767544495,
+      "z": 12.399947383772247
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008600,
+      "elapsed_realtime_ns": 18600000000,
+      "x": 1.0585757818915755,
+      "y": 0.6390505212610504,
+      "z": 12.005252606305252
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008640,
+      "elapsed_realtime_ns": 18640000000,
+      "x": 0.7928260972758908,
+      "y": 0.4618840648505939,
+      "z": 11.11942032425297
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008680,
+      "elapsed_realtime_ns": 18680000000,
+      "x": 0.4391905681802293,
+      "y": 0.2261270454534862,
+      "z": 9.940635227267432
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008720,
+      "elapsed_realtime_ns": 18720000000,
+      "x": 0.07678704682523746,
+      "y": -0.015475302116508383,
+      "z": 8.732623489417458
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008760,
+      "elapsed_realtime_ns": 18760000000,
+      "x": -0.2133049770665627,
+      "y": -0.20886998471104185,
+      "z": 7.765650076444791
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008800,
+      "elapsed_realtime_ns": 18800000000,
+      "x": -0.3661840555683771,
+      "y": -0.310789370378918,
+      "z": 7.25605314810541
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008840,
+      "elapsed_realtime_ns": 18840000000,
+      "x": -0.3476469954335537,
+      "y": -0.29843133028903585,
+      "z": 7.317843348554821
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008880,
+      "elapsed_realtime_ns": 18880000000,
+      "x": -0.16184103941256178,
+      "y": -0.1745606929417079,
+      "z": 7.937196535291461
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008920,
+      "elapsed_realtime_ns": 18920000000,
+      "x": 0.14966398435037281,
+      "y": 0.03310932290024854,
+      "z": 8.975546614501242
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720008960,
+      "elapsed_realtime_ns": 18960000000,
+      "x": 0.5171759595141965,
+      "y": 0.2781173063427977,
+      "z": 10.200586531713988
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009000,
+      "elapsed_realtime_ns": 19000000000,
+      "x": 0.8584724967881242,
+      "y": 0.5056483311920827,
+      "z": 11.338241655960415
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009040,
+      "elapsed_realtime_ns": 19040000000,
+      "x": 1.0971963108379827,
+      "y": 0.664797540558655,
+      "z": 12.133987702793275
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009080,
+      "elapsed_realtime_ns": 19080000000,
+      "x": 1.1799384144789766,
+      "y": 0.7199589429859845,
+      "z": 12.409794714929923
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009120,
+      "elapsed_realtime_ns": 19120000000,
+      "x": 1.0881871566192678,
+      "y": 0.6587914377461785,
+      "z": 12.103957188730893
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009160,
+      "elapsed_realtime_ns": 19160000000,
+      "x": 0.8424697803188692,
+      "y": 0.49497985354591284,
+      "z": 11.284899267729564
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009200,
+      "elapsed_realtime_ns": 19200000000,
+      "x": 0.49775992218016835,
+      "y": 0.26517328145344554,
+      "z": 10.135866407267228
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009240,
+      "elapsed_realtime_ns": 19240000000,
+      "x": 0.1311785199238777,
+      "y": 0.020785679949251762,
+      "z": 8.91392839974626
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009280,
+      "elapsed_realtime_ns": 19280000000,
+      "x": -0.17526023153936665,
+      "y": -0.1835068210262445,
+      "z": 7.892465894868778
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009320,
+      "elapsed_realtime_ns": 19320000000,
+      "x": -0.3529976782899529,
+      "y": -0.30199845219330196,
+      "z": 7.300007739033491
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009360,
+      "elapsed_realtime_ns": 19360000000,
+      "x": -0.3622691363831918,
+      "y": -0.30817942425546124,
+      "z": 7.269102878722695
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009400,
+      "elapsed_realtime_ns": 19400000000,
+      "x": -0.2010003293651188,
+      "y": -0.20066688624341256,
+      "z": 7.806665568782938
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009440,
+      "elapsed_realtime_ns": 19440000000,
+      "x": 0.09472853986697655,
+      "y": -0.0035143067553490004,
+      "z": 8.792428466223255
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009480,
+      "elapsed_realtime_ns": 19480000000,
+      "x": 0.4587549083117915,
+      "y": 0.23916993887452767,
+      "z": 10.005849694372639
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009520,
+      "elapsed_realtime_ns": 19520000000,
+      "x": 0.8096362113698037,
+      "y": 0.4730908075798692,
+      "z": 11.175454037899346
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009560,
+      "elapsed_realtime_ns": 19560000000,
+      "x": 1.0688707918310496,
+      "y": 0.6459138612206998,
+      "z": 12.0395693061035
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009600,
+      "elapsed_realtime_ns": 19600000000,
+      "x": 1.1784608481740513,
+      "y": 0.7189738987827008,
+      "z": 12.404869493913505
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009640,
+      "elapsed_realtime_ns": 19640000000,
+      "x": 1.1138881146443158,
+      "y": 0.6759254097628773,
+      "z": 12.189627048814387
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009680,
+      "elapsed_realtime_ns": 19680000000,
+      "x": 0.8895992618067472,
+      "y": 0.5263995078711649,
+      "z": 11.441997539355825
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009720,
+      "elapsed_realtime_ns": 19720000000,
+      "x": 0.5557737848012395,
+      "y": 0.30384918986749304,
+      "z": 10.329245949337466
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009760,
+      "elapsed_realtime_ns": 19760000000,
+      "x": 0.18709749029648934,
+      "y": 0.0580649935309929,
+      "z": 9.100324967654965
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009800,
+      "elapsed_realtime_ns": 19800000000,
+      "x": -0.13394674262438222,
+      "y": -0.15596449508292148,
+      "z": 8.030177524585394
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009840,
+      "elapsed_realtime_ns": 19840000000,
+      "x": -0.33553261799643264,
+      "y": -0.29035507866428845,
+      "z": 7.358224606678558
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009880,
+      "elapsed_realtime_ns": 19880000000,
+      "x": -0.37255991204338723,
+      "y": -0.31503994136225816,
+      "z": 7.23480029318871
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009920,
+      "elapsed_realtime_ns": 19920000000,
+      "x": -0.23674461555940762,
+      "y": -0.2244964103729385,
+      "z": 7.687517948135309
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720009960,
+      "elapsed_realtime_ns": 19960000000,
+      "x": 0.041527708715242084,
+      "y": -0.038981527523171966,
+      "z": 8.615092362384141
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010000,
+      "elapsed_realtime_ns": 20000000000,
+      "x": 0.39999999999999086,
+      "y": 0.1999999999999939,
+      "z": 9.80999999999997
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010040,
+      "elapsed_realtime_ns": 20040000000,
+      "x": 0.7584722912847515,
+      "y": 0.43898152752316766,
+      "z": 11.004907637615839
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010080,
+      "elapsed_realtime_ns": 20080000000,
+      "x": 1.0367446155594036,
+      "y": 0.6244964103729356,
+      "z": 11.932482051864678
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010120,
+      "elapsed_realtime_ns": 20120000000,
+      "x": 1.1725599120433863,
+      "y": 0.7150399413622577,
+      "z": 12.385199706811289
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010160,
+      "elapsed_realtime_ns": 20160000000,
+      "x": 1.135532617996435,
+      "y": 0.69035507866429,
+      "z": 12.26177539332145
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010200,
+      "elapsed_realtime_ns": 20200000000,
+      "x": 0.9339467426243875,
+      "y": 0.555964495082925,
+      "z": 11.589822475414625
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010240,
+      "elapsed_realtime_ns": 20240000000,
+      "x": 0.6129025097035177,
+      "y": 0.3419350064690118,
+      "z": 10.51967503234506
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010280,
+      "elapsed_realtime_ns": 20280000000,
+      "x": 0.2442262151987676,
+      "y": 0.09615081013251173,
+      "z": 9.290754050662558
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010320,
+      "elapsed_realtime_ns": 20320000000,
+      "x": -0.0895992618067416,
+      "y": -0.1263995078711611,
+      "z": 8.178002460644194
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010360,
+      "elapsed_realtime_ns": 20360000000,
+      "x": -0.3138881146443129,
+      "y": -0.2759254097628753,
+      "z": 7.430372951185625
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010400,
+      "elapsed_realtime_ns": 20400000000,
+      "x": -0.3784608481740517,
+      "y": -0.31897389878270116,
+      "z": 7.215130506086495
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010440,
+      "elapsed_realtime_ns": 20440000000,
+      "x": -0.26887079183105345,
+      "y": -0.2459138612207023,
+      "z": 7.5804306938964885
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010480,
+      "elapsed_realtime_ns": 20480000000,
+      "x": -0.009636211369809966,
+      "y": -0.07309080757987335,
+      "z": 8.444545962100634
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010520,
+      "elapsed_realtime_ns": 20520000000,
+      "x": 0.3412450916882013,
+      "y": 0.16083006112546752,
+      "z": 9.614150305627337
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010560,
+      "elapsed_realtime_ns": 20560000000,
+      "x": 0.7052714601330168,
+      "y": 0.4035143067553446,
+      "z": 10.827571533776723
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010600,
+      "elapsed_realtime_ns": 20600000000,
+      "x": 1.0010003293651142,
+      "y": 0.6006668862434095,
+      "z": 11.813334431217047
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010640,
+      "elapsed_realtime_ns": 20640000000,
+      "x": 1.1622691363831903,
+      "y": 0.7081794242554602,
+      "z": 12.3508971212773
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010680,
+      "elapsed_realtime_ns": 20680000000,
+      "x": 1.152997678289955,
+      "y": 0.7019984521933031,
+      "z": 12.319992260966517
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010720,
+      "elapsed_realtime_ns": 20720000000,
+      "x": 0.9752602315393717,
+      "y": 0.5835068210262477,
+      "z": 11.72753410513124
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010760,
+      "elapsed_realtime_ns": 20760000000,
+      "x": 0.6688214800761187,
+      "y": 0.37921432005074585,
+      "z": 10.706071600253729
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010800,
+      "elapsed_realtime_ns": 20800000000,
+      "x": 0.3022400778198499,
+      "y": 0.13482671854656658,
+      "z": 9.484133592732833
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010840,
+      "elapsed_realtime_ns": 20840000000,
+      "x": -0.042469780318872385,
+      "y": -0.09497985354591493,
+      "z": 8.335100732270426
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010880,
+      "elapsed_realtime_ns": 20880000000,
+      "x": -0.2881871566192695,
+      "y": -0.25879143774617974,
+      "z": 7.516042811269102
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010920,
+      "elapsed_realtime_ns": 20920000000,
+      "x": -0.3799384144789766,
+      "y": -0.31995894298598443,
+      "z": 7.210205285070078
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720010960,
+      "elapsed_realtime_ns": 20960000000,
+      "x": -0.2971963108379808,
+      "y": -0.26479754055865395,
+      "z": 7.486012297206731
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011000,
+      "elapsed_realtime_ns": 21000000000,
+      "x": -0.05847249678812999,
+      "y": -0.10564833119208672,
+      "z": 8.281758344039567
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011040,
+      "elapsed_realtime_ns": 21040000000,
+      "x": 0.28282404048579635,
+      "y": 0.12188269365719756,
+      "z": 9.419413468285988
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011080,
+      "elapsed_realtime_ns": 21080000000,
+      "x": 0.6503360156496203,
+      "y": 0.36689067709974693,
+      "z": 10.644453385498736
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011120,
+      "elapsed_realtime_ns": 21120000000,
+      "x": 0.9618410394125567,
+      "y": 0.5745606929417045,
+      "z": 11.682803464708524
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011160,
+      "elapsed_realtime_ns": 21160000000,
+      "x": 1.1476469954335518,
+      "y": 0.6984313302890346,
+      "z": 12.302156651445173
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011200,
+      "elapsed_realtime_ns": 21200000000,
+      "x": 1.1661840555683805,
+      "y": 0.7107893703789203,
+      "z": 12.363946851894601
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011240,
+      "elapsed_realtime_ns": 21240000000,
+      "x": 1.0133049770665674,
+      "y": 0.6088699847110448,
+      "z": 11.854349923555224
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011280,
+      "elapsed_realtime_ns": 21280000000,
+      "x": 0.7232129531747793,
+      "y": 0.41547530211651956,
+      "z": 10.887376510582598
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011320,
+      "elapsed_realtime_ns": 21320000000,
+      "x": 0.3608094318197891,
+      "y": 0.17387295454652604,
+      "z": 9.679364772732631
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011360,
+      "elapsed_realtime_ns": 21360000000,
+      "x": 0.007173902724105896,
+      "y": -0.06188406485059611,
+      "z": 8.50057967574702
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011400,
+      "elapsed_realtime_ns": 21400000000,
+      "x": -0.2585757818915656,
+      "y": -0.2390505212610438,
+      "z": 7.614747393694781
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011440,
+      "elapsed_realtime_ns": 21440000000,
+      "x": -0.37698421513167446,
+      "y": -0.3179894767544496,
+      "z": 7.220052616227752
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011480,
+      "elapsed_realtime_ns": 21480000000,
+      "x": -0.3215602213308739,
+      "y": -0.281040147553916,
+      "z": 7.404799262230421
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011520,
+      "elapsed_realtime_ns": 21520000000,
+      "x": -0.10470365002416904,
+      "y": -0.13646910001611273,
+      "z": 8.127654499919437
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011560,
+      "elapsed_realtime_ns": 21560000000,
+      "x": 0.22506880645948932,
+      "y": 0.0833792043063262,
+      "z": 9.226896021531632
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011600,
+      "elapsed_realtime_ns": 21600000000,
+      "x": 0.5939781119885816,
+      "y": 0.32931874132572103,
+      "z": 10.456593706628606
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011640,
+      "elapsed_realtime_ns": 21640000000,
+      "x": 0.9194892565987198,
+      "y": 0.5463261710658132,
+      "z": 11.541630855329066
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011680,
+      "elapsed_realtime_ns": 21680000000,
+      "x": 1.1287765751161547,
+      "y": 0.6858510500774365,
+      "z": 12.239255250387183
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011720,
+      "elapsed_realtime_ns": 21720000000,
+      "x": 1.1750168222056063,
+      "y": 0.7166778814704042,
+      "z": 12.393389407352021
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011760,
+      "elapsed_realtime_ns": 21760000000,
+      "x": 1.047864801372739,
+      "y": 0.631909867581826,
+      "z": 11.96954933790913
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011800,
+      "elapsed_realtime_ns": 21800000000,
+      "x": 0.7757678657993373,
+      "y": 0.4505119105328916,
+      "z": 11.062559552664458
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011840,
+      "elapsed_realtime_ns": 21840000000,
+      "x": 0.41960147444581464,
+      "y": 0.2130676496305431,
+      "z": 9.875338248152715
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011880,
+      "elapsed_realtime_ns": 21880000000,
+      "x": 0.0590497020122735,
+      "y": -0.027300198658484348,
+      "z": 8.673499006707578
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011920,
+      "elapsed_realtime_ns": 21920000000,
+      "x": -0.2252222481992756,
+      "y": -0.21681483213285047,
+      "z": 7.725925839335748
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720011960,
+      "elapsed_realtime_ns": 21960000000,
+      "x": -0.36961503648213656,
+      "y": -0.31307669098809104,
+      "z": 7.244616545059545
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012000,
+      "elapsed_realtime_ns": 22000000000,
+      "x": -0.3418240827102177,
+      "y": -0.2945493884734785,
+      "z": 7.3372530576326085
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012040,
+      "elapsed_realtime_ns": 22040000000,
+      "x": -0.14806697644310618,
+      "y": -0.16537798429540412,
+      "z": 7.98311007852298
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012080,
+      "elapsed_realtime_ns": 22080000000,
+      "x": 0.16830756636991728,
+      "y": 0.04553837757994483,
+      "z": 9.037691887899724
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012120,
+      "elapsed_realtime_ns": 22120000000,
+      "x": 0.5365179860007081,
+      "y": 0.2910119906671387,
+      "z": 10.265059953335694
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012160,
+      "elapsed_realtime_ns": 22160000000,
+      "x": 0.8741856322017943,
+      "y": 0.5161237548011963,
+      "z": 11.390618774005981
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012200,
+      "elapsed_realtime_ns": 22200000000,
+      "x": 1.1057651009234912,
+      "y": 0.6705100672823275,
+      "z": 12.162550336411638
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012240,
+      "elapsed_realtime_ns": 22240000000,
+      "x": 1.1794457886596597,
+      "y": 0.7196305257731064,
+      "z": 12.408152628865533
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012280,
+      "elapsed_realtime_ns": 22280000000,
+      "x": 1.0787433286422357,
+      "y": 0.6524955524281572,
+      "z": 12.072477762140785
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012320,
+      "elapsed_realtime_ns": 22320000000,
+      "x": 0.826187590452731,
+      "y": 0.48412506030182073,
+      "z": 11.230625301509104
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012360,
+      "elapsed_realtime_ns": 22360000000,
+      "x": 0.47828213758396104,
+      "y": 0.2521880917226407,
+      "z": 10.070940458613205
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012400,
+      "elapsed_realtime_ns": 22400000000,
+      "x": 0.11286284890595438,
+      "y": 0.008575232603969557,
+      "z": 8.852876163019848
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012440,
+      "elapsed_realtime_ns": 22440000000,
+      "x": -0.18831607697415076,
+      "y": -0.19221071798276723,
+      "z": 7.848946410086164
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012480,
+      "elapsed_realtime_ns": 22480000000,
+      "x": -0.35787275167344434,
+      "y": -0.3052485011156297,
+      "z": 7.283757494421852
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012520,
+      "elapsed_realtime_ns": 22520000000,
+      "x": -0.3578727516734497,
+      "y": -0.30524850111563323,
+      "z": 7.283757494421835
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012560,
+      "elapsed_realtime_ns": 22560000000,
+      "x": -0.18831607697416586,
+      "y": -0.19221071798277728,
+      "z": 7.848946410086114
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012600,
+      "elapsed_realtime_ns": 22600000000,
+      "x": 0.11286284890595366,
+      "y": 0.008575232603969085,
+      "z": 8.852876163019847
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012640,
+      "elapsed_realtime_ns": 22640000000,
+      "x": 0.4782821375839382,
+      "y": 0.25218809172262546,
+      "z": 10.070940458613128
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012680,
+      "elapsed_realtime_ns": 22680000000,
+      "x": 0.8261875904527305,
+      "y": 0.48412506030182034,
+      "z": 11.230625301509102
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012720,
+      "elapsed_realtime_ns": 22720000000,
+      "x": 1.0787433286422354,
+      "y": 0.6524955524281568,
+      "z": 12.072477762140785
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012760,
+      "elapsed_realtime_ns": 22760000000,
+      "x": 1.1794457886596597,
+      "y": 0.7196305257731064,
+      "z": 12.408152628865533
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012800,
+      "elapsed_realtime_ns": 22800000000,
+      "x": 1.1057651009234917,
+      "y": 0.6705100672823276,
+      "z": 12.16255033641164
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012840,
+      "elapsed_realtime_ns": 22840000000,
+      "x": 0.874185632201795,
+      "y": 0.5161237548011968,
+      "z": 11.390618774005985
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012880,
+      "elapsed_realtime_ns": 22880000000,
+      "x": 0.5365179860007088,
+      "y": 0.29101199066713923,
+      "z": 10.265059953335696
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012920,
+      "elapsed_realtime_ns": 22920000000,
+      "x": 0.168307566369918,
+      "y": 0.04553837757994533,
+      "z": 9.037691887899728
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720012960,
+      "elapsed_realtime_ns": 22960000000,
+      "x": -0.14806697644310562,
+      "y": -0.1653779842954038,
+      "z": 7.983110078522982
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013000,
+      "elapsed_realtime_ns": 23000000000,
+      "x": -0.34182408271021747,
+      "y": -0.29454938847347834,
+      "z": 7.3372530576326085
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013040,
+      "elapsed_realtime_ns": 23040000000,
+      "x": -0.3696150364821402,
+      "y": -0.3130766909880936,
+      "z": 7.244616545059532
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013080,
+      "elapsed_realtime_ns": 23080000000,
+      "x": -0.22522224819928938,
+      "y": -0.21681483213285963,
+      "z": 7.725925839335702
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013120,
+      "elapsed_realtime_ns": 23120000000,
+      "x": 0.05904970201225296,
+      "y": -0.02730019865849806,
+      "z": 8.67349900670751
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013160,
+      "elapsed_realtime_ns": 23160000000,
+      "x": 0.4196014744457917,
+      "y": 0.21306764963052782,
+      "z": 9.875338248152639
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013200,
+      "elapsed_realtime_ns": 23200000000,
+      "x": 0.7757678657993367,
+      "y": 0.45051191053289114,
+      "z": 11.062559552664457
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013240,
+      "elapsed_realtime_ns": 23240000000,
+      "x": 1.0478648013727265,
+      "y": 0.6319098675818176,
+      "z": 11.969549337909088
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013280,
+      "elapsed_realtime_ns": 23280000000,
+      "x": 1.1750168222056063,
+      "y": 0.7166778814704042,
+      "z": 12.393389407352021
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013320,
+      "elapsed_realtime_ns": 23320000000,
+      "x": 1.128776575116155,
+      "y": 0.6858510500774366,
+      "z": 12.239255250387185
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013360,
+      "elapsed_realtime_ns": 23360000000,
+      "x": 0.9194892565987204,
+      "y": 0.5463261710658136,
+      "z": 11.541630855329068
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013400,
+      "elapsed_realtime_ns": 23400000000,
+      "x": 0.5939781119885823,
+      "y": 0.3293187413257216,
+      "z": 10.456593706628608
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013440,
+      "elapsed_realtime_ns": 23440000000,
+      "x": 0.22506880645949004,
+      "y": 0.08337920430632668,
+      "z": 9.226896021531633
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013480,
+      "elapsed_realtime_ns": 23480000000,
+      "x": -0.10470365002416848,
+      "y": -0.13646910001611234,
+      "z": 8.127654499919439
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013520,
+      "elapsed_realtime_ns": 23520000000,
+      "x": -0.3215602213308737,
+      "y": -0.2810401475539158,
+      "z": 7.404799262230421
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013560,
+      "elapsed_realtime_ns": 23560000000,
+      "x": -0.37698421513167446,
+      "y": -0.3179894767544496,
+      "z": 7.220052616227752
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013600,
+      "elapsed_realtime_ns": 23600000000,
+      "x": -0.25857578189157804,
+      "y": -0.23905052126105203,
+      "z": 7.61474739369474
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013640,
+      "elapsed_realtime_ns": 23640000000,
+      "x": 0.0071739027241052855,
+      "y": -0.0618840648505965,
+      "z": 8.500579675747018
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013680,
+      "elapsed_realtime_ns": 23680000000,
+      "x": 0.36080943181976616,
+      "y": 0.17387295454651078,
+      "z": 9.679364772732555
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013720,
+      "elapsed_realtime_ns": 23720000000,
+      "x": 0.7232129531747584,
+      "y": 0.41547530211650563,
+      "z": 10.887376510582529
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013760,
+      "elapsed_realtime_ns": 23760000000,
+      "x": 1.013304977066553,
+      "y": 0.6088699847110354,
+      "z": 11.854349923555176
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013800,
+      "elapsed_realtime_ns": 23800000000,
+      "x": 1.166184055568376,
+      "y": 0.7107893703789174,
+      "z": 12.363946851894587
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013840,
+      "elapsed_realtime_ns": 23840000000,
+      "x": 1.147646995433552,
+      "y": 0.6984313302890347,
+      "z": 12.302156651445173
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013880,
+      "elapsed_realtime_ns": 23880000000,
+      "x": 0.9618410394125727,
+      "y": 0.5745606929417151,
+      "z": 11.682803464708575
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013920,
+      "elapsed_realtime_ns": 23920000000,
+      "x": 0.6503360156496211,
+      "y": 0.36689067709974743,
+      "z": 10.644453385498737
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720013960,
+      "elapsed_realtime_ns": 23960000000,
+      "x": 0.2828240404857971,
+      "y": 0.12188269365719806,
+      "z": 9.41941346828599
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014000,
+      "elapsed_realtime_ns": 24000000000,
+      "x": -0.058472496788129324,
+      "y": -0.10564833119208628,
+      "z": 8.28175834403957
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014040,
+      "elapsed_realtime_ns": 24040000000,
+      "x": -0.2971963108379806,
+      "y": -0.26479754055865373,
+      "z": 7.486012297206732
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014080,
+      "elapsed_realtime_ns": 24080000000,
+      "x": -0.3799384144789766,
+      "y": -0.31995894298598443,
+      "z": 7.210205285070078
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014120,
+      "elapsed_realtime_ns": 24120000000,
+      "x": -0.28818715661926997,
+      "y": -0.25879143774618,
+      "z": 7.5160428112691005
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014160,
+      "elapsed_realtime_ns": 24160000000,
+      "x": -0.04246978031887305,
+      "y": -0.09497985354591537,
+      "z": 8.335100732270423
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014200,
+      "elapsed_realtime_ns": 24200000000,
+      "x": 0.30224007781982715,
+      "y": 0.13482671854655143,
+      "z": 9.484133592732757
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014240,
+      "elapsed_realtime_ns": 24240000000,
+      "x": 0.6688214800761181,
+      "y": 0.3792143200507454,
+      "z": 10.706071600253727
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014280,
+      "elapsed_realtime_ns": 24280000000,
+      "x": 0.9752602315393637,
+      "y": 0.5835068210262425,
+      "z": 11.727534105131213
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014320,
+      "elapsed_realtime_ns": 24320000000,
+      "x": 1.1529976782899518,
+      "y": 0.7019984521933011,
+      "z": 12.319992260966506
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014360,
+      "elapsed_realtime_ns": 24360000000,
+      "x": 1.1622691363831952,
+      "y": 0.7081794242554633,
+      "z": 12.350897121277317
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014400,
+      "elapsed_realtime_ns": 24400000000,
+      "x": 1.0010003293651217,
+      "y": 0.6006668862434146,
+      "z": 11.813334431217072
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014440,
+      "elapsed_realtime_ns": 24440000000,
+      "x": 0.7052714601330174,
+      "y": 0.40351430675534505,
+      "z": 10.827571533776725
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014480,
+      "elapsed_realtime_ns": 24480000000,
+      "x": 0.34124509168822414,
+      "y": 0.16083006112548276,
+      "z": 9.614150305627414
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014520,
+      "elapsed_realtime_ns": 24520000000,
+      "x": -0.009636211369809244,
+      "y": -0.07309080757987285,
+      "z": 8.444545962100637
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014560,
+      "elapsed_realtime_ns": 24560000000,
+      "x": -0.2688707918310531,
+      "y": -0.24591386122070213,
+      "z": 7.58043069389649
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014600,
+      "elapsed_realtime_ns": 24600000000,
+      "x": -0.37846084817405157,
+      "y": -0.31897389878270105,
+      "z": 7.215130506086496
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014640,
+      "elapsed_realtime_ns": 24640000000,
+      "x": -0.3138881146443131,
+      "y": -0.27592540976287544,
+      "z": 7.430372951185623
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014680,
+      "elapsed_realtime_ns": 24680000000,
+      "x": -0.08959926180675071,
+      "y": -0.12639950787116722,
+      "z": 8.178002460644164
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014720,
+      "elapsed_realtime_ns": 24720000000,
+      "x": 0.2442262151987669,
+      "y": 0.09615081013251124,
+      "z": 9.290754050662557
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014760,
+      "elapsed_realtime_ns": 24760000000,
+      "x": 0.6129025097035063,
+      "y": 0.3419350064690042,
+      "z": 10.519675032345022
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014800,
+      "elapsed_realtime_ns": 24800000000,
+      "x": 0.9339467426243789,
+      "y": 0.5559644950829193,
+      "z": 11.589822475414596
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014840,
+      "elapsed_realtime_ns": 24840000000,
+      "x": 1.135532617996431,
+      "y": 0.6903550786642874,
+      "z": 12.261775393321438
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014880,
+      "elapsed_realtime_ns": 24880000000,
+      "x": 1.172559912043388,
+      "y": 0.7150399413622586,
+      "z": 12.385199706811294
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014920,
+      "elapsed_realtime_ns": 24920000000,
+      "x": 1.0367446155594102,
+      "y": 0.6244964103729402,
+      "z": 11.932482051864701
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720014960,
+      "elapsed_realtime_ns": 24960000000,
+      "x": 0.758472291284762,
+      "y": 0.4389815275231747,
+      "z": 11.004907637615874
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015000,
+      "elapsed_realtime_ns": 25000000000,
+      "x": 0.4000000000000138,
+      "y": 0.20000000000000917,
+      "z": 9.810000000000047
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015040,
+      "elapsed_realtime_ns": 25040000000,
+      "x": 0.04152770871524275,
+      "y": -0.03898152752317152,
+      "z": 8.615092362384143
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015080,
+      "elapsed_realtime_ns": 25080000000,
+      "x": -0.2367446155593943,
+      "y": -0.2244964103729296,
+      "z": 7.687517948135353
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015120,
+      "elapsed_realtime_ns": 25120000000,
+      "x": -0.3725599120433871,
+      "y": -0.31503994136225805,
+      "z": 7.2348002931887105
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015160,
+      "elapsed_realtime_ns": 25160000000,
+      "x": -0.33553261799643286,
+      "y": -0.2903550786642886,
+      "z": 7.358224606678558
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015200,
+      "elapsed_realtime_ns": 25200000000,
+      "x": -0.13394674262438278,
+      "y": -0.15596449508292187,
+      "z": 8.03017752458539
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015240,
+      "elapsed_realtime_ns": 25240000000,
+      "x": 0.18709749029648862,
+      "y": 0.0580649935309924,
+      "z": 9.100324967654963
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015280,
+      "elapsed_realtime_ns": 25280000000,
+      "x": 0.555773784801228,
+      "y": 0.3038491898674853,
+      "z": 10.329245949337427
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015320,
+      "elapsed_realtime_ns": 25320000000,
+      "x": 0.8895992618067466,
+      "y": 0.5263995078711645,
+      "z": 11.441997539355823
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015360,
+      "elapsed_realtime_ns": 25360000000,
+      "x": 1.113888114644311,
+      "y": 0.675925409762874,
+      "z": 12.18962704881437
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015400,
+      "elapsed_realtime_ns": 25400000000,
+      "x": 1.178460848174052,
+      "y": 0.7189738987827015,
+      "z": 12.404869493913507
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015440,
+      "elapsed_realtime_ns": 25440000000,
+      "x": 1.0688707918310558,
+      "y": 0.6459138612207039,
+      "z": 12.03956930610352
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015480,
+      "elapsed_realtime_ns": 25480000000,
+      "x": 0.8096362113698139,
+      "y": 0.4730908075798759,
+      "z": 11.17545403789938
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015520,
+      "elapsed_realtime_ns": 25520000000,
+      "x": 0.4587549083118033,
+      "y": 0.23916993887453555,
+      "z": 10.005849694372678
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015560,
+      "elapsed_realtime_ns": 25560000000,
+      "x": 0.09472853986698743,
+      "y": -0.0035143067553417284,
+      "z": 8.792428466223292
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015600,
+      "elapsed_realtime_ns": 25600000000,
+      "x": -0.20100032936510415,
+      "y": -0.2006668862434028,
+      "z": 7.806665568782987
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015640,
+      "elapsed_realtime_ns": 25640000000,
+      "x": -0.36226913638318925,
+      "y": -0.3081794242554596,
+      "z": 7.269102878722703
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015680,
+      "elapsed_realtime_ns": 25680000000,
+      "x": -0.352997678289953,
+      "y": -0.30199845219330207,
+      "z": 7.30000773903349
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015720,
+      "elapsed_realtime_ns": 25720000000,
+      "x": -0.1752602315393822,
+      "y": -0.18350682102625487,
+      "z": 7.892465894868726
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015760,
+      "elapsed_realtime_ns": 25760000000,
+      "x": 0.13117851992387697,
+      "y": 0.02078567994925129,
+      "z": 8.913928399746258
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015800,
+      "elapsed_realtime_ns": 25800000000,
+      "x": 0.49775992218016757,
+      "y": 0.26517328145344504,
+      "z": 10.135866407267226
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015840,
+      "elapsed_realtime_ns": 25840000000,
+      "x": 0.8424697803188685,
+      "y": 0.49497985354591245,
+      "z": 11.284899267729562
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015880,
+      "elapsed_realtime_ns": 25880000000,
+      "x": 1.0881871566192673,
+      "y": 0.6587914377461783,
+      "z": 12.103957188730892
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015920,
+      "elapsed_realtime_ns": 25920000000,
+      "x": 1.1799384144789766,
+      "y": 0.7199589429859845,
+      "z": 12.409794714929923
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720015960,
+      "elapsed_realtime_ns": 25960000000,
+      "x": 1.0971963108379827,
+      "y": 0.6647975405586553,
+      "z": 12.133987702793277
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016000,
+      "elapsed_realtime_ns": 26000000000,
+      "x": 0.8584724967881336,
+      "y": 0.5056483311920892,
+      "z": 11.338241655960447
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016040,
+      "elapsed_realtime_ns": 26040000000,
+      "x": 0.5171759595142082,
+      "y": 0.2781173063428055,
+      "z": 10.200586531714027
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016080,
+      "elapsed_realtime_ns": 26080000000,
+      "x": 0.149663984350405,
+      "y": 0.033109322900269994,
+      "z": 8.97554661450135
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016120,
+      "elapsed_realtime_ns": 26120000000,
+      "x": -0.1618410394125689,
+      "y": -0.17456069294171267,
+      "z": 7.937196535291437
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016160,
+      "elapsed_realtime_ns": 26160000000,
+      "x": -0.3476469954335504,
+      "y": -0.2984313302890336,
+      "z": 7.317843348554833
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016200,
+      "elapsed_realtime_ns": 26200000000,
+      "x": -0.3661840555683813,
+      "y": -0.3107893703789209,
+      "z": 7.256053148105396
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016240,
+      "elapsed_realtime_ns": 26240000000,
+      "x": -0.21330497706657003,
+      "y": -0.20886998471104673,
+      "z": 7.765650076444767
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016280,
+      "elapsed_realtime_ns": 26280000000,
+      "x": 0.07678704682523674,
+      "y": -0.015475302116508882,
+      "z": 8.732623489417456
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016320,
+      "elapsed_realtime_ns": 26320000000,
+      "x": 0.4391905681802064,
+      "y": 0.22612704545347093,
+      "z": 9.940635227267355
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016360,
+      "elapsed_realtime_ns": 26360000000,
+      "x": 0.7928260972758902,
+      "y": 0.46188406485059347,
+      "z": 11.119420324252967
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016400,
+      "elapsed_realtime_ns": 26400000000,
+      "x": 1.0585757818915633,
+      "y": 0.6390505212610422,
+      "z": 12.005252606305211
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016440,
+      "elapsed_realtime_ns": 26440000000,
+      "x": 1.176984215131676,
+      "y": 0.7179894767544506,
+      "z": 12.399947383772254
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016480,
+      "elapsed_realtime_ns": 26480000000,
+      "x": 1.1215602213308757,
+      "y": 0.6810401475539172,
+      "z": 12.215200737769585
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016520,
+      "elapsed_realtime_ns": 26520000000,
+      "x": 0.9047036500241725,
+      "y": 0.536469100016115,
+      "z": 11.492345500080576
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016560,
+      "elapsed_realtime_ns": 26560000000,
+      "x": 0.5749311935405368,
+      "y": 0.3166207956936912,
+      "z": 10.393103978468456
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016600,
+      "elapsed_realtime_ns": 26600000000,
+      "x": 0.20602188801140142,
+      "y": 0.07068125867426761,
+      "z": 9.163406293371338
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016640,
+      "elapsed_realtime_ns": 26640000000,
+      "x": -0.11948925659871634,
+      "y": -0.14632617106581097,
+      "z": 8.078369144670946
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016680,
+      "elapsed_realtime_ns": 26680000000,
+      "x": -0.3287765751161531,
+      "y": -0.28585105007743544,
+      "z": 7.380744749612823
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016720,
+      "elapsed_realtime_ns": 26720000000,
+      "x": -0.37501682220560917,
+      "y": -0.31667788147040615,
+      "z": 7.22661059264797
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016760,
+      "elapsed_realtime_ns": 26760000000,
+      "x": -0.24786480137272926,
+      "y": -0.23190986758181958,
+      "z": 7.650450662090902
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016800,
+      "elapsed_realtime_ns": 26800000000,
+      "x": 0.024232134200658728,
+      "y": -0.05051191053289422,
+      "z": 8.55744044733553
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016840,
+      "elapsed_realtime_ns": 26840000000,
+      "x": 0.3803985255541808,
+      "y": 0.18693235036945388,
+      "z": 9.74466175184727
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016880,
+      "elapsed_realtime_ns": 26880000000,
+      "x": 0.7409502979877224,
+      "y": 0.4273001986584816,
+      "z": 10.946500993292409
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016920,
+      "elapsed_realtime_ns": 26920000000,
+      "x": 1.0252222481992863,
+      "y": 0.6168148321328575,
+      "z": 11.894074160664289
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720016960,
+      "elapsed_realtime_ns": 26960000000,
+      "x": 1.1696150364821358,
+      "y": 0.7130766909880906,
+      "z": 12.375383454940453
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017000,
+      "elapsed_realtime_ns": 27000000000,
+      "x": 1.1418240827102193,
+      "y": 0.6945493884734795,
+      "z": 12.282746942367398
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017040,
+      "elapsed_realtime_ns": 27040000000,
+      "x": 0.9480669764431094,
+      "y": 0.5653779842954063,
+      "z": 11.636889921477032
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017080,
+      "elapsed_realtime_ns": 27080000000,
+      "x": 0.6316924336301083,
+      "y": 0.35446162242007223,
+      "z": 10.582308112100362
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017120,
+      "elapsed_realtime_ns": 27120000000,
+      "x": 0.2634820139992747,
+      "y": 0.10898800933284977,
+      "z": 9.354940046664248
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017160,
+      "elapsed_realtime_ns": 27160000000,
+      "x": -0.0741856322017907,
+      "y": -0.11612375480119386,
+      "z": 8.22938122599403
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017200,
+      "elapsed_realtime_ns": 27200000000,
+      "x": -0.3057651009234892,
+      "y": -0.2705100672823262,
+      "z": 7.45744966358837
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017240,
+      "elapsed_realtime_ns": 27240000000,
+      "x": -0.3794457886596606,
+      "y": -0.3196305257731071,
+      "z": 7.211847371134465
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017280,
+      "elapsed_realtime_ns": 27280000000,
+      "x": -0.27874332864222695,
+      "y": -0.25249555242815136,
+      "z": 7.547522237859244
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017320,
+      "elapsed_realtime_ns": 27320000000,
+      "x": -0.026187590452734832,
+      "y": -0.0841250603018232,
+      "z": 8.389374698490885
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017360,
+      "elapsed_realtime_ns": 27360000000,
+      "x": 0.32171786241603445,
+      "y": 0.1478119082773563,
+      "z": 9.549059541386782
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017400,
+      "elapsed_realtime_ns": 27400000000,
+      "x": 0.6871371510940207,
+      "y": 0.39142476739601384,
+      "z": 10.767123836980069
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017440,
+      "elapsed_realtime_ns": 27440000000,
+      "x": 0.9883160769741623,
+      "y": 0.5922107179827749,
+      "z": 11.771053589913874
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017480,
+      "elapsed_realtime_ns": 27480000000,
+      "x": 1.1578727516734433,
+      "y": 0.7052485011156289,
+      "z": 12.336242505578145
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017520,
+      "elapsed_realtime_ns": 27520000000,
+      "x": 1.1578727516734455,
+      "y": 0.7052485011156304,
+      "z": 12.336242505578152
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017560,
+      "elapsed_realtime_ns": 27560000000,
+      "x": 0.9883160769741688,
+      "y": 0.5922107179827792,
+      "z": 11.771053589913897
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017600,
+      "elapsed_realtime_ns": 27600000000,
+      "x": 0.6871371510940507,
+      "y": 0.39142476739603377,
+      "z": 10.767123836980169
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017640,
+      "elapsed_realtime_ns": 27640000000,
+      "x": 0.32171786241604433,
+      "y": 0.14781190827736287,
+      "z": 9.549059541386814
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017680,
+      "elapsed_realtime_ns": 27680000000,
+      "x": -0.02618759045272656,
+      "y": -0.08412506030181771,
+      "z": 8.389374698490911
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017720,
+      "elapsed_realtime_ns": 27720000000,
+      "x": -0.27874332864222207,
+      "y": -0.2524955524281481,
+      "z": 7.54752223785926
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017760,
+      "elapsed_realtime_ns": 27760000000,
+      "x": -0.37944578865966017,
+      "y": -0.31963052577310685,
+      "z": 7.211847371134466
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017800,
+      "elapsed_realtime_ns": 27800000000,
+      "x": -0.3057651009234935,
+      "y": -0.270510067282329,
+      "z": 7.457449663588355
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017840,
+      "elapsed_realtime_ns": 27840000000,
+      "x": -0.07418563220179858,
+      "y": -0.11612375480119908,
+      "z": 8.229381225994006
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017880,
+      "elapsed_realtime_ns": 27880000000,
+      "x": 0.26348201399926485,
+      "y": 0.10898800933284325,
+      "z": 9.354940046664217
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017920,
+      "elapsed_realtime_ns": 27920000000,
+      "x": 0.6316924336300989,
+      "y": 0.3544616224200659,
+      "z": 10.58230811210033
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720017960,
+      "elapsed_realtime_ns": 27960000000,
+      "x": 0.9480669764431024,
+      "y": 0.5653779842954016,
+      "z": 11.636889921477009
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018000,
+      "elapsed_realtime_ns": 28000000000,
+      "x": 1.141824082710216,
+      "y": 0.6945493884734774,
+      "z": 12.282746942367387
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018040,
+      "elapsed_realtime_ns": 28040000000,
+      "x": 1.1696150364821412,
+      "y": 0.7130766909880941,
+      "z": 12.37538345494047
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018080,
+      "elapsed_realtime_ns": 28080000000,
+      "x": 1.025222248199292,
+      "y": 0.6168148321328615,
+      "z": 11.894074160664308
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018120,
+      "elapsed_realtime_ns": 28120000000,
+      "x": 0.7409502979877314,
+      "y": 0.42730019865848756,
+      "z": 10.946500993292439
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018160,
+      "elapsed_realtime_ns": 28160000000,
+      "x": 0.3803985255542129,
+      "y": 0.18693235036947528,
+      "z": 9.744661751847376
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018200,
+      "elapsed_realtime_ns": 28200000000,
+      "x": 0.024232134200667388,
+      "y": -0.05051191053288845,
+      "z": 8.557440447335559
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018240,
+      "elapsed_realtime_ns": 28240000000,
+      "x": -0.2478648013727237,
+      "y": -0.2319098675818158,
+      "z": 7.650450662090922
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018280,
+      "elapsed_realtime_ns": 28280000000,
+      "x": -0.37501682220560806,
+      "y": -0.3166778814704055,
+      "z": 7.226610592647973
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018320,
+      "elapsed_realtime_ns": 28320000000,
+      "x": -0.32877657511615666,
+      "y": -0.28585105007743783,
+      "z": 7.380744749612811
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018360,
+      "elapsed_realtime_ns": 28360000000,
+      "x": -0.11948925659872367,
+      "y": -0.14632617106581586,
+      "z": 8.078369144670921
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018400,
+      "elapsed_realtime_ns": 28400000000,
+      "x": 0.20602188801139176,
+      "y": 0.07068125867426117,
+      "z": 9.163406293371306
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018440,
+      "elapsed_realtime_ns": 28440000000,
+      "x": 0.5749311935405271,
+      "y": 0.3166207956936848,
+      "z": 10.393103978468424
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018480,
+      "elapsed_realtime_ns": 28480000000,
+      "x": 0.904703650024165,
+      "y": 0.53646910001611,
+      "z": 11.49234550008055
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018520,
+      "elapsed_realtime_ns": 28520000000,
+      "x": 1.121560221330872,
+      "y": 0.6810401475539147,
+      "z": 12.215200737769575
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018560,
+      "elapsed_realtime_ns": 28560000000,
+      "x": 1.176984215131677,
+      "y": 0.7179894767544512,
+      "z": 12.399947383772258
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018600,
+      "elapsed_realtime_ns": 28600000000,
+      "x": 1.0585757818915686,
+      "y": 0.6390505212610458,
+      "z": 12.005252606305229
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018640,
+      "elapsed_realtime_ns": 28640000000,
+      "x": 0.7928260972758987,
+      "y": 0.4618840648505992,
+      "z": 11.119420324252996
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018680,
+      "elapsed_realtime_ns": 28680000000,
+      "x": 0.43919056818023844,
+      "y": 0.2261270454534923,
+      "z": 9.940635227267462
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018720,
+      "elapsed_realtime_ns": 28720000000,
+      "x": 0.07678704682524579,
+      "y": -0.015475302116502831,
+      "z": 8.732623489417486
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018760,
+      "elapsed_realtime_ns": 28760000000,
+      "x": -0.21330497706656393,
+      "y": -0.20886998471104262,
+      "z": 7.765650076444787
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018800,
+      "elapsed_realtime_ns": 28800000000,
+      "x": -0.3661840555683753,
+      "y": -0.3107893703789169,
+      "z": 7.256053148105416
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018840,
+      "elapsed_realtime_ns": 28840000000,
+      "x": -0.34764699543355315,
+      "y": -0.2984313302890355,
+      "z": 7.317843348554823
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018880,
+      "elapsed_realtime_ns": 28880000000,
+      "x": -0.16184103941257577,
+      "y": -0.17456069294171722,
+      "z": 7.937196535291415
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018920,
+      "elapsed_realtime_ns": 28920000000,
+      "x": 0.14966398435039563,
+      "y": 0.03310932290026375,
+      "z": 8.975546614501319
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720018960,
+      "elapsed_realtime_ns": 28960000000,
+      "x": 0.5171759595141984,
+      "y": 0.27811730634279896,
+      "z": 10.200586531713995
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019000,
+      "elapsed_realtime_ns": 29000000000,
+      "x": 0.8584724967881256,
+      "y": 0.5056483311920839,
+      "z": 11.33824165596042
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019040,
+      "elapsed_realtime_ns": 29040000000,
+      "x": 1.0971963108379785,
+      "y": 0.6647975405586524,
+      "z": 12.133987702793263
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019080,
+      "elapsed_realtime_ns": 29080000000,
+      "x": 1.1799384144789768,
+      "y": 0.7199589429859847,
+      "z": 12.409794714929923
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019120,
+      "elapsed_realtime_ns": 29120000000,
+      "x": 1.0881871566192618,
+      "y": 0.6587914377461745,
+      "z": 12.103957188730874
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019160,
+      "elapsed_realtime_ns": 29160000000,
+      "x": 0.8424697803188768,
+      "y": 0.49497985354591784,
+      "z": 11.284899267729589
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019200,
+      "elapsed_realtime_ns": 29200000000,
+      "x": 0.49775992218017745,
+      "y": 0.26517328145345165,
+      "z": 10.135866407267258
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019240,
+      "elapsed_realtime_ns": 29240000000,
+      "x": 0.1311785199239071,
+      "y": 0.020785679949271385,
+      "z": 8.913928399746357
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019280,
+      "elapsed_realtime_ns": 29280000000,
+      "x": -0.17526023153937553,
+      "y": -0.18350682102625043,
+      "z": 7.8924658948687485
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019320,
+      "elapsed_realtime_ns": 29320000000,
+      "x": -0.3529976782899503,
+      "y": -0.3019984521933003,
+      "z": 7.300007739033499
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019360,
+      "elapsed_realtime_ns": 29360000000,
+      "x": -0.36226913638319125,
+      "y": -0.3081794242554609,
+      "z": 7.269102878722697
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019400,
+      "elapsed_realtime_ns": 29400000000,
+      "x": -0.2010003293651248,
+      "y": -0.20066688624341655,
+      "z": 7.806665568782918
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019440,
+      "elapsed_realtime_ns": 29440000000,
+      "x": 0.09472853986697827,
+      "y": -0.0035143067553478624,
+      "z": 8.792428466223262
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019480,
+      "elapsed_realtime_ns": 29480000000,
+      "x": 0.45875490831179344,
+      "y": 0.23916993887452895,
+      "z": 10.005849694372646
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019520,
+      "elapsed_realtime_ns": 29520000000,
+      "x": 0.8096362113698055,
+      "y": 0.4730908075798703,
+      "z": 11.175454037899351
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019560,
+      "elapsed_realtime_ns": 29560000000,
+      "x": 1.0688707918310394,
+      "y": 0.6459138612206929,
+      "z": 12.039569306103465
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019600,
+      "elapsed_realtime_ns": 29600000000,
+      "x": 1.1784608481740526,
+      "y": 0.7189738987827019,
+      "z": 12.404869493913509
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019640,
+      "elapsed_realtime_ns": 29640000000,
+      "x": 1.1138881146443151,
+      "y": 0.6759254097628766,
+      "z": 12.189627048814383
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019680,
+      "elapsed_realtime_ns": 29680000000,
+      "x": 0.8895992618067543,
+      "y": 0.5263995078711696,
+      "z": 11.441997539355848
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019720,
+      "elapsed_realtime_ns": 29720000000,
+      "x": 0.5557737848012594,
+      "y": 0.30384918986750625,
+      "z": 10.329245949337531
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019760,
+      "elapsed_realtime_ns": 29760000000,
+      "x": 0.18709749029647682,
+      "y": 0.05806499353098454,
+      "z": 9.100324967654924
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019800,
+      "elapsed_realtime_ns": 29800000000,
+      "x": -0.13394674262437556,
+      "y": -0.15596449508291704,
+      "z": 8.030177524585415
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019840,
+      "elapsed_realtime_ns": 29840000000,
+      "x": -0.3355326179964295,
+      "y": -0.2903550786642864,
+      "z": 7.358224606678569
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019880,
+      "elapsed_realtime_ns": 29880000000,
+      "x": -0.37255991204339156,
+      "y": -0.31503994136226116,
+      "z": 7.2348002931886946
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019920,
+      "elapsed_realtime_ns": 29920000000,
+      "x": -0.23674461555940007,
+      "y": -0.22449641037293339,
+      "z": 7.6875179481353335
+    },
+    {
+      "sensor_type": "accelerometer",
+      "utc_epoch_ms": 1764720019960,
+      "elapsed_realtime_ns": 29960000000,
+      "x": 0.04152770871523398,
+      "y": -0.03898152752317738,
+      "z": 8.615092362384114
+    }
+  ]
+}

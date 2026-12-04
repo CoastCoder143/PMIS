@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Personal Mobile Intelligence System"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:paddingBottom="12dp" />
+
+        <Button android:id="@+id/btnMrtMode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MRT Mode (Active)" />
+        <Button android:id="@+id/btnJourneyHistory" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Journey History &amp; Export" />
+        <Button android:id="@+id/btnHardwareDiagnostics" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hardware &amp; Sensor Diagnostics" />
+        <Button android:id="@+id/btnDataManagement" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Data Management" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Future Modules"
+            android:textStyle="bold"
+            android:paddingTop="16dp"
+            android:paddingBottom="6dp" />
+
+        <Button android:id="@+id/btnCyclingFuture" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Cycling Mode — Future" />
+        <Button android:id="@+id/btnTransportFuture" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Transport Mode — Future" />
+        <Button android:id="@+id/btnNetworkFuture" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Network Survey Mode — Future" />
+        <Button android:id="@+id/btnFieldFuture" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Field Survey Mode — Future" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,296 @@
+package org.pmis.collectors
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import org.pmis.modules.mrt.GpsStationPassageDetector
+import org.pmis.storage.MrtAssetRepository
+import org.pmis.storage.PmisDatabaseHelper
+import java.util.UUID
+
+/**
+ * Foreground service (type=location) with PARTIAL_WAKE_LOCK for screen-off pocket MRT recording.
+ */
+class MrtRecordingService : Service() {
+
+    companion object {
+        const val ACTION_START = "org.pmis.action.START_MRT_RECORDING"
+        const val ACTION_STOP = "org.pmis.action.STOP_MRT_RECORDING"
+        const val ACTION_MANUAL_CONFIRM = "org.pmis.action.MANUAL_CONFIRM"
+        const val ACTION_REQUEST_STATUS = "org.pmis.action.REQUEST_STATUS"
+        const val ACTION_STATUS_BROADCAST = "org.pmis.broadcast.RECORDING_STATUS"
+
+        const val EXTRA_LINE_CODE = "line_code"
+        const val EXTRA_DIRECTION = "direction_hint"
+        const val EXTRA_BOARDING_ID = "boarding_station_id"
+        const val EXTRA_MODE = "mode"
+        const val EXTRA_STATION_ID = "station_id"
+
+        const val CHANNEL_ID = "pmis_mrt_recording"
+        const val NOTIF_ID = 1001
+
+        @Volatile
+        var isRecording: Boolean = false
+            private set
+
+        @Volatile
+        var currentJourneyId: String? = null
+            private set
+    }
+
+    private lateinit var db: PmisDatabaseHelper
+    private var gpsCollector: GpsLocationCollector? = null
+    private var motionCollector: MotionSensorCollector? = null
+    private var detector: GpsStationPassageDetector? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var startElapsedNs: Long = 0L
+    private var recordedStationsCount: Int = 0
+    private var gpsFixCount: Int = 0
+    private var gpsAvailable: Boolean = false
+    private var lastLat: Double? = null
+    private var lastLon: Double? = null
+    private var lastAccuracyM: Double? = null
+    private var lastSpeedMps: Double? = null
+    private var lastBatteryPct: Float? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val uiTicker = object : Runnable {
+        override fun run() {
+            if (!isRecording) return
+            updateNotification(lastBatteryPct)
+            broadcastStatus()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
+    private val telemetryTicker = object : Runnable {
+        override fun run() {
+            if (!isRecording) return
+            val jid = currentJourneyId ?: return
+            val snap = SystemTelemetryCollector.capture(this@MrtRecordingService)
+            lastBatteryPct = snap.batteryPct
+            db.insertTelemetry(
+                journeyId = jid,
+                utcMs = System.currentTimeMillis(),
+                elapsedNs = SystemClock.elapsedRealtimeNanos(),
+                batteryPct = snap.batteryPct,
+                tempC = snap.tempC,
+                availMemMb = snap.availMemMb,
+                availStorageMb = snap.availStorageMb,
+                droppedSamples = motionCollector?.droppedCount ?: 0,
+                lifecycleEvent = "periodic_telemetry"
+            )
+            handler.postDelayed(this, 10_000L)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        db = PmisDatabaseHelper(this)
+        db.recoverInterruptedJourneys()
+        ensureChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> {
+                val line = intent.getStringExtra(EXTRA_LINE_CODE) ?: "EWL"
+                val dir = intent.getStringExtra(EXTRA_DIRECTION)
+                val board = intent.getStringExtra(EXTRA_BOARDING_ID)
+                val mode = intent.getStringExtra(EXTRA_MODE) ?: "automatic"
+                startRecordingSession(line, dir, board, mode)
+            }
+            ACTION_STOP -> stopRecordingSession()
+            ACTION_REQUEST_STATUS -> broadcastStatus()
+            ACTION_MANUAL_CONFIRM -> {
+                val jid = currentJourneyId
+                val stn = intent.getStringExtra(EXTRA_STATION_ID)
+                if (jid != null) {
+                    db.recordManualConfirmation(
+                        journeyId = jid,
+                        stationId = stn,
+                        eventType = "manual_station_mark",
+                        utcMs = System.currentTimeMillis(),
+                        elapsedNs = SystemClock.elapsedRealtimeNanos(),
+                        notes = "User calibration button"
+                    )
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun startRecordingSession(lineCode: String, direction: String?, boardingId: String?, mode: String) {
+        if (isRecording) return
+        val nowUtc = System.currentTimeMillis()
+        startElapsedNs = SystemClock.elapsedRealtimeNanos()
+        val jid = "mrt_${lineCode.lowercase()}_${nowUtc}_${UUID.randomUUID().toString().take(6)}"
+        val devId = "${Build.MANUFACTURER}_${Build.MODEL}".replace(" ", "_")
+
+        db.ensureDeviceRegistered(
+            devId,
+            Build.MANUFACTURER,
+            Build.MODEL,
+            Build.DEVICE,
+            Build.VERSION.RELEASE,
+            Build.VERSION.SDK_INT
+        )
+        db.startJourney(jid, devId, lineCode, direction, boardingId, mode, nowUtc, startElapsedNs)
+        db.insertTelemetry(jid, nowUtc, startElapsedNs, null, null, null, null, 0, "service_started")
+
+        currentJourneyId = jid
+        isRecording = true
+        recordedStationsCount = 0
+        gpsFixCount = 0
+        gpsAvailable = false
+        lastLat = null
+        lastLon = null
+        lastAccuracyM = null
+        lastSpeedMps = null
+        lastBatteryPct = SystemTelemetryCollector.capture(this).batteryPct
+
+        val notif = buildNotification("Starting $lineCode recording...", lastBatteryPct)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PMIS::MrtRecordingLock").apply {
+            acquire(6 * 60 * 60 * 1000L)
+        }
+
+        val net = MrtAssetRepository.loadNetwork(this)
+        detector = GpsStationPassageDetector(net, lineCode, direction, boardingId)
+
+        gpsCollector = GpsLocationCollector(this) { fix ->
+            gpsFixCount++
+            gpsAvailable = fix.isGnssAvailable && fix.isFresh
+            lastLat = fix.latitude
+            lastLon = fix.longitude
+            lastAccuracyM = fix.accuracyM
+            lastSpeedMps = fix.speedMps
+            db.insertLocation(jid, fix)
+            val events = detector?.processSample(fix).orEmpty()
+            if (events.isNotEmpty()) {
+                db.insertEvents(jid, events)
+                recordedStationsCount += events.count { it.eventType == "coordinate_passage" || it.eventType == "station_arrival" }
+            }
+            broadcastStatus()
+        }.also { it.start() }
+
+        motionCollector = MotionSensorCollector(this, targetHz = 50) { batch ->
+            db.insertMotionBatch(jid, batch)
+        }.also { it.start() }
+
+        broadcastStatus()
+        handler.post(uiTicker)
+        handler.post(telemetryTicker)
+    }
+
+    private fun stopRecordingSession() {
+        val jid = currentJourneyId
+        handler.removeCallbacks(uiTicker)
+        handler.removeCallbacks(telemetryTicker)
+        gpsCollector?.stop()
+        motionCollector?.stop()
+        val flushed = detector?.flush().orEmpty()
+        if (jid != null) {
+            if (flushed.isNotEmpty()) db.insertEvents(jid, flushed)
+            val nowUtc = System.currentTimeMillis()
+            val nowElapsed = SystemClock.elapsedRealtimeNanos()
+            db.insertTelemetry(jid, nowUtc, nowElapsed, lastBatteryPct, null, null, null, motionCollector?.droppedCount ?: 0, "service_stopped")
+            db.stopJourney(jid, nowUtc, nowElapsed)
+        }
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        isRecording = false
+        currentJourneyId = null
+        broadcastStatus()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        if (isRecording) {
+            val jid = currentJourneyId
+            if (jid != null) {
+                db.insertTelemetry(
+                    jid,
+                    System.currentTimeMillis(),
+                    SystemClock.elapsedRealtimeNanos(),
+                    lastBatteryPct, null, null, null, 0,
+                    "service_destroyed_unexpectedly"
+                )
+            }
+            stopRecordingSession()
+        }
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun ensureChannel() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ch = NotificationChannel(CHANNEL_ID, "PMIS MRT Recording", NotificationManager.IMPORTANCE_LOW)
+        nm.createNotificationChannel(ch)
+    }
+
+    private fun buildNotification(text: String, batteryPct: Float?): Notification {
+        val stopIntent = Intent(this, MrtRecordingService::class.java).apply { action = ACTION_STOP }
+        val stopPi = PendingIntent.getService(
+            this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val batStr = batteryPct?.let { " | Bat ${"%.0f".format(it)}%" } ?: ""
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("PMIS Recording Active$batStr")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPi)
+            .build()
+    }
+
+    private fun updateNotification(batteryPct: Float?) {
+        val elapsedS = ((SystemClock.elapsedRealtimeNanos() - startElapsedNs) / 1_000_000_000L).coerceAtLeast(0L)
+        val stn = detector?.latestStationName ?: if (gpsAvailable) "GPS OK" else "Scanning GPS"
+        val imu = motionCollector?.sampleCount ?: 0L
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_ID, buildNotification("$stn | ${elapsedS}s | $gpsFixCount GPS | $imu IMU", batteryPct))
+    }
+
+    private fun broadcastStatus() {
+        val elapsedS = if (isRecording) ((SystemClock.elapsedRealtimeNanos() - startElapsedNs) / 1_000_000_000L).coerceAtLeast(0L) else 0L
+        sendBroadcast(Intent(ACTION_STATUS_BROADCAST).apply {
+            setPackage(packageName)
+            putExtra("is_recording", isRecording)
+            putExtra("journey_id", currentJourneyId)
+            putExtra("elapsed_s", elapsedS)
+            putExtra("latest_station", detector?.latestStationName ?: "-")
+            putExtra("next_station", detector?.nextExpectedStationName() ?: "-")
+            putExtra("gps_available", gpsAvailable)
+            putExtra("gps_fix_count", gpsFixCount)
+            lastLat?.let { putExtra("last_lat", it) }
+            lastLon?.let { putExtra("last_lon", it) }
+            lastAccuracyM?.let { putExtra("last_accuracy_m", it) }
+            lastSpeedMps?.let { putExtra("last_speed_mps", it) }
+            putExtra("sample_count", motionCollector?.sampleCount ?: 0L)
+            putExtra("accel_hz", motionCollector?.achievedAccelHz() ?: 0.0)
+            putExtra("recorded_stations", recordedStationsCount)
+            lastBatteryPct?.let { putExtra("battery_pct", it) }
+        })
+    }
+}

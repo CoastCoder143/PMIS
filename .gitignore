@@ -1,0 +1,46 @@
+# Personal raw data, personal journeys, and local databases
+data/field_recordings/
+*.pmis.sqlite
+*.pmis.sqlite-wal
+*.pmis.sqlite-shm
+*.db
+*.sqlite-wal
+*.sqlite-shm
+
+# Raw GPX recordings outside synthetic fixtures
+*.gpx
+!data/synthetic/**/*.gpx
+
+# Credentials, signing keys, and local machine config
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+local.properties
+
+# Android / Gradle build outputs
+android/.gradle/
+android/**/.gradle/
+android/build/
+android/**/build/
+android/.idea/
+*.iml
+*.apk
+*.aab
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
