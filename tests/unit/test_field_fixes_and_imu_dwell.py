@@ -1,0 +1,177 @@
+"""Tests for stale-fix filtering, post-gap departure guard, IMU dwell detection, and GPS+IMU fusion."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from pmis.algorithms.gps_station_detector import detect_stations_gps
+from pmis.algorithms.motion_analyzer import detect_imu_dwells, fuse_gps_and_imu_dwells
+from pmis.mrt.network import MrtNetwork
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+NET_JSON = REPO_ROOT / "data" / "processed" / "mrt_network.json"
+
+
+class FieldFixesAndImuDwellTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.net = MrtNetwork.from_json(NET_JSON)
+
+    def test_rejects_restamped_cached_fix_and_blocks_false_departure_after_gap(self) -> None:
+        locs = []
+        t_ns = 1_000_000_000
+        utc = 1_796_308_480_000
+        ew23 = self.net.stations["EW23"]
+        ew26 = self.net.stations["EW26"]
+
+        # 10s dwell at EW23 Clementi
+        for i in range(10):
+            locs.append({
+                "obs_id": i + 1,
+                "utc_epoch_ms": utc,
+                "elapsed_realtime_ns": t_ns,
+                "fix_age_s": 0.1,
+                "latitude": ew23.latitude,
+                "longitude": ew23.longitude,
+                "accuracy_m": 2.5,
+                "speed_mps": 0.0,
+                "provider": "gps",
+                "is_fresh": True,
+                "is_gnss_available": True,
+            })
+            t_ns += 1_000_000_000
+            utc += 1000
+
+        # 122s blackout + Samsung re-stamped cached fix (same coord, speed=None)
+        t_ns += 122_000_000_000
+        utc += 122_000
+        locs.append({
+            "obs_id": 11,
+            "utc_epoch_ms": utc,
+            "elapsed_realtime_ns": t_ns,
+            "fix_age_s": 0.0,
+            "latitude": ew23.latitude,
+            "longitude": ew23.longitude,
+            "accuracy_m": 2.5,
+            "speed_mps": None,
+            "provider": "gps",
+            "is_fresh": True,
+            "is_gnss_available": True,
+        })
+
+        # 3s later, re-lock 1.5 km past EW23 with speed=0.0
+        t_ns += 3_000_000_000
+        utc += 3000
+        locs.append({
+            "obs_id": 12,
+            "utc_epoch_ms": utc,
+            "elapsed_realtime_ns": t_ns,
+            "fix_age_s": 0.1,
+            "latitude": 1.32693,
+            "longitude": 103.75739,
+            "accuracy_m": 12.0,
+            "speed_mps": 0.0,
+            "provider": "gps",
+            "is_fresh": True,
+            "is_gnss_available": True,
+        })
+
+        # 400s later, arrive at EW26 Lakeside (skipping EW24 & EW25)
+        t_ns += 400_000_000_000
+        utc += 400_000
+        for i in range(10):
+            locs.append({
+                "obs_id": 13 + i,
+                "utc_epoch_ms": utc,
+                "elapsed_realtime_ns": t_ns,
+                "fix_age_s": 0.1,
+                "latitude": ew26.latitude,
+                "longitude": ew26.longitude,
+                "accuracy_m": 2.5,
+                "speed_mps": 0.0,
+                "provider": "gps",
+                "is_fresh": True,
+                "is_gnss_available": True,
+            })
+            t_ns += 1_000_000_000
+            utc += 1000
+
+        res = detect_stations_gps(self.net, "EWL", locs, direction_hint="forward")
+        self.assertEqual(res["rejected_fix_count"], 1)
+        events = res["events"]
+        self.assertTrue(any(e["station_id"] == "EW23" and e["event_type"] == "station_arrival" for e in events))
+        self.assertFalse(any(e["station_id"] == "EW23" and e["event_type"] == "station_departure" for e in events))
+        missing = [e["station_id"] for e in events if e["event_type"] == "missing_station"]
+        self.assertEqual(missing, ["EW24", "EW25"])
+
+        # Now fuse with synthetic IMU dwells covering EW23 departure + EW24 & EW25 blackout stops
+        imu_dwells = [
+            {
+                "stop_index": 1,
+                "start_utc_ms": 1_796_308_479_000,
+                "start_elapsed_ns": 1_000_000_000,
+                "end_utc_ms": 1_796_308_520_000,
+                "end_elapsed_ns": 41_000_000_000,
+                "dwell_s": 40.0,
+                "mean_linear_accel_mps2": 0.14,
+            },
+            {
+                "stop_index": 2,
+                "start_utc_ms": 1_796_308_760_000,
+                "start_elapsed_ns": 281_000_000_000,
+                "end_utc_ms": 1_796_308_785_000,
+                "end_elapsed_ns": 306_000_000_000,
+                "dwell_s": 25.0,
+                "mean_linear_accel_mps2": 0.13,
+            },
+            {
+                "stop_index": 3,
+                "start_utc_ms": 1_796_308_910_000,
+                "start_elapsed_ns": 431_000_000_000,
+                "end_utc_ms": 1_796_308_940_000,
+                "end_elapsed_ns": 461_000_000_000,
+                "dwell_s": 30.0,
+                "mean_linear_accel_mps2": 0.15,
+            },
+        ]
+        fused = fuse_gps_and_imu_dwells(events, imu_dwells)
+        self.assertTrue(any(e["station_id"] == "EW23" and e["event_type"] == "station_departure" for e in fused))
+        self.assertTrue(any(e["station_id"] == "EW24" and e["event_type"] == "station_arrival" for e in fused))
+        self.assertTrue(any(e["station_id"] == "EW25" and e["event_type"] == "station_arrival" for e in fused))
+
+    def test_imu_dwell_detector_merges_phone_handling_burst(self) -> None:
+        rows = []
+        t_ns = 1_000_000_000
+        utc = 1_796_308_224_000
+
+        def append_secs(seconds: int, mag: float) -> None:
+            nonlocal t_ns, utc
+            for _ in range(seconds * 50):
+                rows.append({
+                    "sensor_type": "linear_acceleration",
+                    "utc_epoch_ms": utc,
+                    "elapsed_realtime_ns": t_ns,
+                    "x": mag,
+                    "y": 0.0,
+                    "z": 0.0,
+                })
+                t_ns += 20_000_000
+                utc += 20
+
+        append_secs(50, 0.50)
+        append_secs(18, 0.12)
+        append_secs(10, 1.40)  # phone-handling burst during stop
+        append_secs(16, 0.13)
+        append_secs(120, 0.55)
+        append_secs(25, 0.14)
+        append_secs(50, 0.48)
+
+        res = detect_imu_dwells(rows)
+        self.assertEqual(len(res["dwells"]), 2)
+        self.assertGreaterEqual(res["dwells"][0]["dwell_s"], 35.0)
+        self.assertGreaterEqual(res["dwells"][1]["dwell_s"], 20.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

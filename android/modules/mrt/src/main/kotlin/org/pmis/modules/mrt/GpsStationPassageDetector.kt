@@ -73,6 +73,8 @@ data class GpsDetectorConfig(
     val exitHysteresisRadiusM: Double = 145.0,
     val maxAccuracyM: Double = 35.0,
     val maxLocationAgeS: Double = 5.0,
+    val maxFixGapS: Double = 5.0,
+    val duplicateCoordEpsilonM: Double = 1.0,
     val stationarySpeedMps: Double = 1.1,
     val departureSpeedMps: Double = 1.6,
     val minStationaryDurationS: Double = 8.0,
@@ -81,7 +83,7 @@ data class GpsDetectorConfig(
 
 /**
  * Pure-Kotlin GPS station passage, arrival, departure, and unexpected-stop detector.
- * Algorithm ID: gps_passage_v1.0.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
+ * Algorithm ID: gps_passage_v1.1.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
  */
 class GpsStationPassageDetector(
     private val network: MrtNetworkGraph,
@@ -91,7 +93,7 @@ class GpsStationPassageDetector(
     private val config: GpsDetectorConfig = GpsDetectorConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "gps_passage_v1.0.0"
+        const val ALGORITHM_VERSION = "gps_passage_v1.1.0"
     }
 
     var inferredDirection: String? = initialDirection
@@ -128,6 +130,20 @@ class GpsStationPassageDetector(
         val accM = fix.accuracyM
         if (accM != null && accM > config.maxAccuracyM) return emptyList()
 
+        // Guard against re-stamped cached GPS fixes emitted after a >maxFixGapS screen-off gap
+        val prev = prevValidFix
+        val dtFromPrevS = if (prev != null) {
+            (fix.elapsedRealtimeNs - prev.elapsedRealtimeNs) / 1e9
+        } else {
+            0.0
+        }
+        val isPostGap = prev != null && dtFromPrevS > config.maxFixGapS
+        if (isPostGap && prev != null) {
+            val movedM = GeoMath.haversineMeters(prev.latitude, prev.longitude, fix.latitude, fix.longitude)
+            if (movedM < config.duplicateCoordEpsilonM) return emptyList()
+            if (fix.provider == "gps" && fix.speedMps == null) return emptyList()
+        }
+
         val emitted = mutableListOf<DetectedStationEvent>()
         val stn = activeStation
 
@@ -135,7 +151,7 @@ class GpsStationPassageDetector(
             val dist = GeoMath.haversineMeters(fix.latitude, fix.longitude, stn.latitude, stn.longitude)
             if (dist <= config.exitHysteresisRadiusM) {
                 val p = prevValidFix
-                if (p != null) {
+                if (p != null && !isPostGap) {
                     val (frac, cpaDist) = GeoMath.cpaPassageFraction(
                         p.latitude, p.longitude, fix.latitude, fix.longitude, stn.latitude, stn.longitude
                     )
@@ -179,13 +195,15 @@ class GpsStationPassageDetector(
                             )
                         )
                     }
-                } else if (arrivalEmitted && departureFix == null && spd != null && spd >= config.departureSpeedMps) {
+                } else if (!isPostGap && arrivalEmitted && departureFix == null && spd != null && spd >= config.departureSpeedMps) {
                     departureFix = fix
                 }
                 prevValidFix = fix
                 return emitted
             } else {
-                if (arrivalEmitted && departureFix == null) {
+                // Only synthesize exit departure when continuous (not after a GPS blackout) and moving
+                val exitSpd = fix.speedMps
+                if (arrivalEmitted && departureFix == null && !isPostGap && (exitSpd == null || exitSpd >= config.departureSpeedMps)) {
                     departureFix = fix
                 }
                 emitted.addAll(finalizeActiveStation())
@@ -283,8 +301,38 @@ class GpsStationPassageDetector(
         val out = mutableListOf<DetectedStationEvent>()
 
         if (lastStationId != null && lastStationId != stn.stationId) {
-            val edge = network.getEdge(lineCode, lastStationId!!, stn.stationId)
-            if (edge != null) inferredDirection = edge.direction
+            val prevStnId = lastStationId!!
+            val edge = network.getEdge(lineCode, prevStnId, stn.stationId)
+            if (edge != null) {
+                inferredDirection = edge.direction
+            } else {
+                val path = network.shortestLinePath(lineCode, prevStnId, stn.stationId, inferredDirection)
+                    ?: network.shortestLinePath(lineCode, prevStnId, stn.stationId, null)
+                if (path != null && path.size > 2) {
+                    val firstEdge = network.getEdge(lineCode, path[0], path[1])
+                    if (firstEdge != null && inferredDirection == null) {
+                        inferredDirection = firstEdge.direction
+                    }
+                    for (skippedId in path.subList(1, path.size - 1)) {
+                        out.add(
+                            DetectedStationEvent(
+                                stationId = skippedId,
+                                eventType = "missing_station",
+                                eventUtcMs = entry.utcEpochMs,
+                                eventElapsedNs = entry.elapsedRealtimeNs,
+                                timestampUncertaintyS = null,
+                                detectionMethod = "topology_gap_inference",
+                                supportingEvidenceJson = """{"from_station":"$prevStnId","to_station":"${stn.stationId}"}""",
+                                confidenceLevel = DetectionConfidence.MISSING,
+                                confidenceScore = 0.0,
+                                gpsAvailable = false,
+                                algorithmVersion = ALGORITHM_VERSION,
+                                detectionStatus = "missing"
+                            )
+                        )
+                    }
+                }
+            }
         }
 
         val (conf, score) = scoreConfidence(bestCpaAccM, bestDistM, arrivalEmitted)

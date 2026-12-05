@@ -17,6 +17,15 @@
         <Button android:id="@+id/btnStartRecording" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Start Recording" />
         <Button android:id="@+id/btnStopRecording" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Stop Recording" />
         <Button android:id="@+id/btnManualConfirm" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Manual Station Confirm" />
+        <Button android:id="@+id/btnScreenOffSetup" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Fix Screen-Off GPS &amp; Battery" />
+
+        <TextView
+            android:id="@+id/tvScreenOffHealth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="Screen-off GPS: checking..."
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/tvRecordingStatus"

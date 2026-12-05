@@ -1,13 +1,17 @@
 package org.pmis.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
@@ -28,6 +32,8 @@ class MrtRecordingActivity : AppCompatActivity() {
     private lateinit var cbCalibration: CheckBox
     private lateinit var btnStart: Button
     private lateinit var btnStop: Button
+    private lateinit var btnScreenOffSetup: Button
+    private lateinit var tvScreenOffHealth: TextView
     private lateinit var tvStatus: TextView
     private var stationIds: List<String> = emptyList()
 
@@ -38,6 +44,20 @@ class MrtRecordingActivity : AppCompatActivity() {
         if (!fineOk) {
             Toast.makeText(this, "Fine location permission is required for MRT GPS recording.", Toast.LENGTH_LONG).show()
         }
+        refreshScreenOffHealth()
+    }
+
+    private val bgLocationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                this,
+                "For reliable screen-off GPS, set Location to 'Allow all the time' in App Settings.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        refreshScreenOffHealth()
     }
 
     private val statusReceiver = object : BroadcastReceiver() {
@@ -56,6 +76,8 @@ class MrtRecordingActivity : AppCompatActivity() {
         cbCalibration = findViewById(R.id.cbCalibration)
         btnStart = findViewById(R.id.btnStartRecording)
         btnStop = findViewById(R.id.btnStopRecording)
+        btnScreenOffSetup = findViewById(R.id.btnScreenOffSetup)
+        tvScreenOffHealth = findViewById(R.id.tvScreenOffHealth)
         tvStatus = findViewById(R.id.tvRecordingStatus)
 
         val net = MrtAssetRepository.loadNetwork(this)
@@ -111,10 +133,15 @@ class MrtRecordingActivity : AppCompatActivity() {
             })
             Toast.makeText(this, "Manual ground-truth mark recorded.", Toast.LENGTH_SHORT).show()
         }
+
+        btnScreenOffSetup.setOnClickListener {
+            guideScreenOffSetup()
+        }
     }
 
     override fun onStart() {
         super.onStart()
+        refreshScreenOffHealth()
         val filter = IntentFilter(MrtRecordingService.ACTION_STATUS_BROADCAST)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(statusReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -158,6 +185,7 @@ class MrtRecordingActivity : AppCompatActivity() {
         val samples = intent.getLongExtra("sample_count", 0L)
         val accelHz = intent.getDoubleExtra("accel_hz", 0.0)
         val stnEvents = intent.getIntExtra("recorded_stations", 0)
+        val imuStops = intent.getIntExtra("imu_stops", 0)
         val bat = if (intent.hasExtra("battery_pct")) "${intent.getFloatExtra("battery_pct", 0f).toInt()}%" else "--"
 
         val gpsLine = if (intent.hasExtra("last_lat") && intent.hasExtra("last_lon")) {
@@ -176,8 +204,60 @@ class MrtRecordingActivity : AppCompatActivity() {
             appendLine(gpsLine)
             appendLine("IMU: $samples samples (~${"%.1f".format(accelHz)} Hz accel)")
             appendLine("Latest station: $latest | Next: $next")
-            append("Station events: $stnEvents")
+            append("Station events: $stnEvents | IMU stops: $imuStops")
         }
+    }
+
+    private fun hasBackgroundLocation(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun refreshScreenOffHealth() {
+        val bgOk = hasBackgroundLocation()
+        val batOk = isIgnoringBatteryOptimizations()
+        tvScreenOffHealth.text = when {
+            bgOk && batOk -> "Screen-off GPS: READY (All-the-time location + Unrestricted battery)"
+            else -> {
+                val missing = buildList {
+                    if (!bgOk) add("Background Location (Allow all the time)")
+                    if (!batOk) add("Unrestricted Battery")
+                }.joinToString(" + ")
+                "Screen-off GPS WARNING — missing: $missing"
+            }
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun guideScreenOffSetup() {
+        if (!hasRequiredPermissions()) {
+            requestPermissions()
+            return
+        }
+        if (!hasBackgroundLocation() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            bgLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            return
+        }
+        if (!isIgnoringBatteryOptimizations()) {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            return
+        }
+        Toast.makeText(this, "Screen-off GPS & Unrestricted Battery are already enabled.", Toast.LENGTH_SHORT).show()
     }
 
     private fun hasRequiredPermissions(): Boolean {

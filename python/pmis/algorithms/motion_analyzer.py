@@ -160,3 +160,277 @@ def analyze_motion_segments(motion_rows: list[dict[str, Any]], config: MotionCon
         "states": states,
         "candidate_stops": candidate_stops,
     }
+
+
+IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v1.0.0"
+
+
+@dataclass(frozen=True)
+class ImuDwellConfig:
+    """Field-calibrated 50 Hz IMU stop/dwell detector config (mirrors Kotlin ImuStopDetector)."""
+    enter_threshold_mps2: float = 0.22
+    exit_threshold_mps2: float = 0.26
+    median_window_s: int = 5
+    min_dwell_s: float = 12.0
+    merge_gap_s: float = 45.0
+    lpf_gravity_alpha: float = 0.92
+
+
+def detect_imu_dwells(
+    motion_rows: list[dict[str, Any]],
+    config: ImuDwellConfig | None = None,
+) -> dict[str, Any]:
+    """Detect MRT station dwell windows from 50 Hz linear_acceleration (or LPF accelerometer).
+
+    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v1.0.0) calibrated on SM-A326B EWL field data.
+    """
+    cfg = config or ImuDwellConfig()
+    lin_rows = [r for r in motion_rows if r.get("sensor_type") == "linear_acceleration"]
+    use_linear = bool(lin_rows)
+    src = lin_rows if use_linear else [r for r in motion_rows if r.get("sensor_type") == "accelerometer"]
+    if len(src) < 25:
+        return {
+            "algorithm_version": IMU_DWELL_ALGORITHM_VERSION,
+            "sensor_used": "linear_acceleration" if use_linear else "accelerometer",
+            "dwells": [],
+            "events": [],
+        }
+
+    src = sorted(src, key=lambda r: int(r["elapsed_realtime_ns"]))
+    xyz = np.array([[float(r["x"]), float(r["y"]), float(r["z"])] for r in src], dtype=float)
+    dyn_xyz = xyz if use_linear else (xyz - _estimate_gravity_lpf(xyz, alpha=cfg.lpf_gravity_alpha))
+    mags = np.linalg.norm(dyn_xyz, axis=1)
+
+    origin_ns = int(src[0]["elapsed_realtime_ns"])
+    buckets: list[dict[str, Any]] = []
+    cur_sec: int | None = None
+    cur_start_u = 0
+    cur_start_e = 0
+    cur_end_u = 0
+    cur_end_e = 0
+    cur_sum = 0.0
+    cur_cnt = 0
+
+    for row, mag in zip(src, mags):
+        e_ns = int(row["elapsed_realtime_ns"])
+        u_ms = int(row["utc_epoch_ms"])
+        sec = (e_ns - origin_ns) // 1_000_000_000
+        if cur_sec is None:
+            cur_sec = sec
+            cur_start_u = cur_end_u = u_ms
+            cur_start_e = cur_end_e = e_ns
+            cur_sum = float(mag)
+            cur_cnt = 1
+        elif sec == cur_sec:
+            cur_end_u = u_ms
+            cur_end_e = e_ns
+            cur_sum += float(mag)
+            cur_cnt += 1
+        elif sec > cur_sec:
+            buckets.append({
+                "sec": cur_sec,
+                "start_utc_ms": cur_start_u,
+                "start_elapsed_ns": cur_start_e,
+                "end_utc_ms": cur_end_u,
+                "end_elapsed_ns": cur_end_e,
+                "mean_mag": cur_sum / cur_cnt,
+            })
+            cur_sec = sec
+            cur_start_u = cur_end_u = u_ms
+            cur_start_e = cur_end_e = e_ns
+            cur_sum = float(mag)
+            cur_cnt = 1
+    if cur_sec is not None and cur_cnt > 0:
+        buckets.append({
+            "sec": cur_sec,
+            "start_utc_ms": cur_start_u,
+            "start_elapsed_ns": cur_start_e,
+            "end_utc_ms": cur_end_u,
+            "end_elapsed_ns": cur_end_e,
+            "mean_mag": cur_sum / cur_cnt,
+        })
+
+    half = cfg.median_window_s // 2
+    smooth = []
+    for i in range(len(buckets)):
+        lo = max(0, i - half)
+        hi = min(len(buckets), i + half + 1)
+        vals = sorted(buckets[k]["mean_mag"] for k in range(lo, hi))
+        smooth.append(vals[len(vals) // 2])
+
+    raw_dwells: list[tuple[int, int]] = []
+    in_dwell = False
+    d_start = 0
+    for i, val in enumerate(smooth):
+        if not in_dwell and val <= cfg.enter_threshold_mps2:
+            in_dwell = True
+            d_start = i
+        elif in_dwell and val > cfg.exit_threshold_mps2:
+            end_i = i - 1
+            if end_i >= d_start:
+                dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
+                if dur_s >= cfg.min_dwell_s:
+                    raw_dwells.append((d_start, end_i))
+            in_dwell = False
+    if in_dwell and buckets:
+        end_i = len(buckets) - 1
+        dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
+        if dur_s >= cfg.min_dwell_s:
+            raw_dwells.append((d_start, end_i))
+
+    merged: list[tuple[int, int]] = []
+    for s_i, e_i in raw_dwells:
+        if merged and (buckets[s_i]["sec"] - buckets[merged[-1][1]]["sec"]) < cfg.merge_gap_s:
+            merged[-1] = (merged[-1][0], e_i)
+        else:
+            merged.append((s_i, e_i))
+
+    dwells: list[dict[str, Any]] = []
+    events: list[dict[str, Any]] = []
+    for idx, (s_i, e_i) in enumerate(merged, start=1):
+        first = buckets[s_i]
+        last = buckets[e_i]
+        dur_s = round((last["end_elapsed_ns"] - first["start_elapsed_ns"]) / 1e9, 2)
+        mean_a = round(sum(buckets[k]["mean_mag"] for k in range(s_i, e_i + 1)) / (e_i - s_i + 1), 3)
+        dwell_rec = {
+            "stop_index": idx,
+            "start_utc_ms": first["start_utc_ms"],
+            "start_elapsed_ns": first["start_elapsed_ns"],
+            "end_utc_ms": last["end_utc_ms"],
+            "end_elapsed_ns": last["end_elapsed_ns"],
+            "dwell_s": dur_s,
+            "mean_linear_accel_mps2": mean_a,
+        }
+        dwells.append(dwell_rec)
+        ev_common = {
+            "station_id": None,
+            "timestamp_uncertainty_s": 2.0,
+            "detection_method": "imu_linear_accel_hysteresis",
+            "supporting_evidence": {
+                "dwell_s": dur_s,
+                "mean_linear_accel_mps2": mean_a,
+                "stop_index": idx,
+            },
+            "confidence_level": "probable",
+            "confidence_score": 0.70,
+            "gps_available": False,
+        }
+        events.append({
+            **ev_common,
+            "event_type": "imu_stop_arrival",
+            "event_utc_ms": first["start_utc_ms"],
+            "event_elapsed_ns": first["start_elapsed_ns"],
+        })
+        events.append({
+            **ev_common,
+            "event_type": "imu_stop_departure",
+            "event_utc_ms": last["end_utc_ms"],
+            "event_elapsed_ns": last["end_elapsed_ns"],
+        })
+
+    return {
+        "algorithm_version": IMU_DWELL_ALGORITHM_VERSION,
+        "sensor_used": "linear_acceleration" if use_linear else "accelerometer",
+        "dwells": dwells,
+        "events": events,
+    }
+
+
+def fuse_gps_and_imu_dwells(
+    gps_events: list[dict[str, Any]],
+    imu_dwells: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Fuse GPS station events with IMU dwells to recover departures and blackout stations.
+
+    - If a GPS station has `station_arrival` without `station_departure` and an IMU dwell
+      overlaps that arrival, recovers `station_departure` from the IMU dwell end.
+    - If `missing_station` events span a GPS blackout between two GPS stations and the number
+      of unmatched IMU dwells inside that time window equals the missing station count,
+      maps each IMU dwell in chronological order onto the missing stations (confidence='probable').
+    """
+    fused = list(gps_events)
+    used_dwell_indices: set[int] = set()
+
+    arrivals_by_stn = {e["station_id"]: e for e in gps_events if e["event_type"] == "station_arrival" and e.get("station_id")}
+    departures_by_stn = {e["station_id"]: e for e in gps_events if e["event_type"] == "station_departure" and e.get("station_id")}
+
+    # 1. Recover missing GPS departures via overlapping IMU dwells
+    for sid, arr in arrivals_by_stn.items():
+        arr_ns = int(arr["event_elapsed_ns"])
+        for idx, dw in enumerate(imu_dwells):
+            if dw["start_elapsed_ns"] - 15_000_000_000 <= arr_ns <= dw["end_elapsed_ns"] + 15_000_000_000:
+                used_dwell_indices.add(idx)
+                if sid not in departures_by_stn:
+                    fused.append({
+                        "station_id": sid,
+                        "event_type": "station_departure",
+                        "event_utc_ms": dw["end_utc_ms"],
+                        "event_elapsed_ns": dw["end_elapsed_ns"],
+                        "timestamp_uncertainty_s": 2.0,
+                        "detection_method": "imu_dwell_departure_recovery",
+                        "supporting_evidence": {
+                            "dwell_s": dw["dwell_s"],
+                            "mean_linear_accel_mps2": dw["mean_linear_accel_mps2"],
+                        },
+                        "confidence_level": "probable",
+                        "confidence_score": 0.72,
+                        "gps_available": False,
+                    })
+                    departures_by_stn[sid] = fused[-1]
+                break
+
+    # 2. Map unmatched IMU dwells onto missing_station topology gaps
+    missing_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for e in gps_events:
+        if e["event_type"] == "missing_station":
+            ev = e.get("supporting_evidence") or {}
+            key = (str(ev.get("from_station", "")), str(ev.get("to_station", "")))
+            missing_groups.setdefault(key, []).append(e)
+
+    for (from_sid, to_sid), miss_list in missing_groups.items():
+        win_start_ns = int(departures_by_stn[from_sid]["event_elapsed_ns"]) if from_sid in departures_by_stn else (
+            int(arrivals_by_stn[from_sid]["event_elapsed_ns"]) if from_sid in arrivals_by_stn else 0
+        )
+        win_end_ns = int(arrivals_by_stn[to_sid]["event_elapsed_ns"]) if to_sid in arrivals_by_stn else int(miss_list[0]["event_elapsed_ns"])
+        in_gap = [
+            (idx, dw)
+            for idx, dw in enumerate(imu_dwells)
+            if idx not in used_dwell_indices and win_start_ns < dw["start_elapsed_ns"] < win_end_ns
+        ]
+        if len(in_gap) == len(miss_list):
+            for miss_ev, (idx, dw) in zip(miss_list, in_gap):
+                used_dwell_indices.add(idx)
+                sid = miss_ev["station_id"]
+                ev_meta = {
+                    "dwell_s": dw["dwell_s"],
+                    "mean_linear_accel_mps2": dw["mean_linear_accel_mps2"],
+                    "from_station": from_sid,
+                    "to_station": to_sid,
+                }
+                fused.append({
+                    "station_id": sid,
+                    "event_type": "station_arrival",
+                    "event_utc_ms": dw["start_utc_ms"],
+                    "event_elapsed_ns": dw["start_elapsed_ns"],
+                    "timestamp_uncertainty_s": 2.0,
+                    "detection_method": "imu_topology_gap_fusion",
+                    "supporting_evidence": ev_meta,
+                    "confidence_level": "probable",
+                    "confidence_score": 0.70,
+                    "gps_available": False,
+                })
+                fused.append({
+                    "station_id": sid,
+                    "event_type": "station_departure",
+                    "event_utc_ms": dw["end_utc_ms"],
+                    "event_elapsed_ns": dw["end_elapsed_ns"],
+                    "timestamp_uncertainty_s": 2.0,
+                    "detection_method": "imu_topology_gap_fusion",
+                    "supporting_evidence": ev_meta,
+                    "confidence_level": "probable",
+                    "confidence_score": 0.70,
+                    "gps_available": False,
+                })
+
+    fused.sort(key=lambda e: int(e["event_elapsed_ns"]))
+    return fused

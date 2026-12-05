@@ -12,7 +12,7 @@ from typing import Any
 
 from pmis.mrt.network import MrtEdge, MrtNetwork, MrtStation, cpa_passage_fraction, haversine_m
 
-ALGORITHM_VERSION = "gps_passage_v1.0.0"
+ALGORITHM_VERSION = "gps_passage_v1.1.0"
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,8 @@ class GpsDetectorConfig:
     exit_hysteresis_radius_m: float = 145.0
     max_accuracy_m: float = 35.0
     max_location_age_s: float = 5.0
+    max_fix_gap_s: float = 5.0
+    duplicate_coord_epsilon_m: float = 1.0
     stationary_speed_mps: float = 1.1
     departure_speed_mps: float = 1.6
     min_stationary_duration_s: float = 8.0
@@ -91,6 +93,22 @@ def detect_stations_gps(
         if acc is not None and float(acc) > cfg.max_accuracy_m:
             rejected_count += 1
             continue
+        if valid_fixes:
+            prev_valid = valid_fixes[-1]
+            dt_prev_s = (int(fix["elapsed_realtime_ns"]) - int(prev_valid["elapsed_realtime_ns"])) / 1e9
+            if dt_prev_s > cfg.max_fix_gap_s:
+                moved_m = haversine_m(
+                    float(prev_valid["latitude"]),
+                    float(prev_valid["longitude"]),
+                    float(fix["latitude"]),
+                    float(fix["longitude"]),
+                )
+                if moved_m < cfg.duplicate_coord_epsilon_m:
+                    rejected_count += 1
+                    continue
+                if fix.get("provider", "gps") == "gps" and fix.get("speed_mps") is None:
+                    rejected_count += 1
+                    continue
         valid_fixes.append(fix)
 
     # If virtually no valid GPS fixes exist (e.g. underground journey), refuse to fabricate stations
@@ -275,12 +293,16 @@ def detect_stations_gps(
         lon = float(fix["longitude"])
         speed = fix.get("speed_mps")
         speed_f = float(speed) if speed is not None else None
+        is_post_gap = (
+            prev_fix is not None
+            and (int(fix["elapsed_realtime_ns"]) - int(prev_fix["elapsed_realtime_ns"])) / 1e9 > cfg.max_fix_gap_s
+        )
 
         if active_stn is not None:
             dist = haversine_m(lat, lon, active_stn.latitude, active_stn.longitude)
             if dist <= cfg.exit_hysteresis_radius_m:
                 zone_fixes.append(fix)
-                if prev_fix is not None:
+                if prev_fix is not None and not is_post_gap:
                     frac, cpa_dist = cpa_passage_fraction(
                         float(prev_fix["latitude"]),
                         float(prev_fix["longitude"]),
@@ -332,11 +354,13 @@ def detect_stations_gps(
                                 "source_observation_ids": [int(stationary_start_fix["obs_id"])] if "obs_id" in stationary_start_fix else [],
                             }
                         )
-                elif arrival_emitted and departure_fix is None and speed_f is not None and speed_f >= cfg.departure_speed_mps:
+                elif not is_post_gap and arrival_emitted and departure_fix is None and speed_f is not None and speed_f >= cfg.departure_speed_mps:
                     departure_fix = fix
                 prev_fix = fix
                 continue
             else:
+                if arrival_emitted and departure_fix is None and not is_post_gap and (speed_f is None or speed_f >= cfg.departure_speed_mps):
+                    departure_fix = fix
                 _finalize_active_station(fix)
 
         # Outside any active station zone: check candidate stations first, then full line if none

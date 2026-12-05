@@ -44,3 +44,15 @@
 - **Status:** Accepted
 - **Context:** No labelled Singapore MRT field recordings exist yet. Training ML or relying on a local LLM without ground truth risks overfitting and unreliable timing.
 - **Decision:** Implement deterministic, versioned algorithms first (`gps_passage_v1.0.0` with CPA passage interpolation + hysteresis; `motion_fsm_v0.1.0` orientation-independent gravity-compensated RMS/gait-rejection FSM). Introduce HMM/ML/local-LLM only after empirical field validation warrants it.
+
+## ADR-008: Post-Gap Stale GPS Rejection & Field-Calibrated IMU Dwell Detection (`gps_passage_v1.1.0`, `imu_dwell_v1.0.0`)
+- **Status:** Accepted (2026-12-05)
+- **Context:** Stage A outdoor EWL field recording on Samsung `SM-A326B` (`EW21` → `EW26`, `2026-12-03`) revealed three real-world behaviors `[Independently Verified]`:
+  1. Samsung One UI paused `LocationManager` GPS updates during screen-off intervals (`122.6 s` and `321.5 s` gaps) when the app lacked Unrestricted battery exemption and `ACCESS_BACKGROUND_LOCATION`, while the 50 Hz IMU foreground service ran continuously with `0` dropped samples.
+  2. Upon GPS resume after each blackout, Android delivered a re-stamped cached fix (`fix_age_s ≈ 0.0 s`, `speed_mps = null`, identical pre-gap coordinates), followed 3.4 s later by a `0.0 m/s` re-lock fix far outside the prior station — triggering a false `137 s` departure at `EW23`.
+  3. The 50 Hz `linear_acceleration` stream clearly isolated every train dwell (`median = 0.202 m/s²` stopped vs `0.355 m/s²` moving ≥5 m/s), including `EW24` Jurong East and `EW25` Chinese Garden inside the GPS blackout.
+- **Decision:**
+  1. Declare `ACCESS_BACKGROUND_LOCATION` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (pure AOSP) with an in-app screen-off readiness check & guided setup in `MrtRecordingActivity`.
+  2. Upgrade both Kotlin and Python GPS detectors to `gps_passage_v1.1.0`: preserve raw fixes in SQLite (immutability), reject re-stamped post-gap cached fixes (`dt > 5 s` with identical coordinates `< 1 m` or `gps` `speed_mps == null`), block `0.0 m/s` / post-gap exit departures, and emit `missing_station` events in Kotlin matching Python.
+  3. Implement `imu_dwell_v1.0.0` (1-second bucketed `|linear_acceleration|`, 5-second centered median, hysteresis `enter <= 0.22 m/s²` / `exit > 0.26 m/s²`, `min_dwell >= 12 s`, `45 s` inter-station merge window) in Kotlin (`ImuStopDetector`, wired into `MrtRecordingService`) and Python (`detect_imu_dwells` + `fuse_gps_and_imu_dwells`).
+- **Consequences:** Raw data remains immutable; on-device recording logs unlabelled IMU dwells (`station_id = null`) without fabricating station IDs, while offline fusion recovers blackout stations and true departures with explicit `probable` confidence and `gps_available = false`.

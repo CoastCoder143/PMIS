@@ -1,5 +1,15 @@
 # Changelog (CHANGELOG.md)
 
+## [0.2.0] - 2026-12-05
+### Added
+- On-device streaming 50 Hz IMU stop/dwell detector `ImuStopDetector` (`imu_dwell_v1.0.0`) wired into `MrtRecordingService` and live status UI, calibrated from Stage A Samsung `SM-A326B` EWL field observations.
+- Python `detect_imu_dwells` (`imu_dwell_v1.0.0`) and `fuse_gps_and_imu_dwells` in `python/pmis/algorithms/motion_analyzer.py` to recover GPS-blackout stations and interrupted departures.
+- `ACCESS_BACKGROUND_LOCATION` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` declarations plus in-app screen-off GPS & Unrestricted Battery readiness indicator/button in `MrtRecordingActivity`.
+- Kotlin and Python unit tests covering re-stamped cached GPS fixes, post-gap `0.0 m/s` departure suppression, `missing_station` detection, IMU phone-handling burst merging, and GPS+IMU fusion.
+
+### Fixed
+- Upgraded Kotlin `GpsStationPassageDetector` and Python `gps_station_detector.py` to `gps_passage_v1.1.0`: filters post-gap re-stamped cached fixes (`dt > 5 s` with `< 1 m` movement or `gps` `speed_mps == null`), prevents bogus `0.0 m/s` departures after GPS blackouts, avoids CPA interpolation across gaps, and adds Kotlin `missing_station` parity.
+
 ## [0.1.0] - 2026-12-03
 ### Added
 - Initialized PMIS repository structure, Apache-2.0 `LICENSE`, `AGENTS.md`, `DECISIONS.md`, `ROADMAP.md`, `PROJECT_STATUS.md`, `KNOWN_ISSUES.md`.

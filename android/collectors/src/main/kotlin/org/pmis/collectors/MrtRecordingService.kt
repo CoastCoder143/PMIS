@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import org.pmis.modules.mrt.GpsStationPassageDetector
+import org.pmis.modules.mrt.ImuStopDetector
 import org.pmis.storage.MrtAssetRepository
 import org.pmis.storage.PmisDatabaseHelper
 import java.util.UUID
@@ -54,6 +55,7 @@ class MrtRecordingService : Service() {
     private var gpsCollector: GpsLocationCollector? = null
     private var motionCollector: MotionSensorCollector? = null
     private var detector: GpsStationPassageDetector? = null
+    private var imuStopDetector: ImuStopDetector? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var startElapsedNs: Long = 0L
     private var recordedStationsCount: Int = 0
@@ -175,6 +177,7 @@ class MrtRecordingService : Service() {
 
         val net = MrtAssetRepository.loadNetwork(this)
         detector = GpsStationPassageDetector(net, lineCode, direction, boardingId)
+        imuStopDetector = ImuStopDetector()
 
         gpsCollector = GpsLocationCollector(this) { fix ->
             gpsFixCount++
@@ -194,6 +197,10 @@ class MrtRecordingService : Service() {
 
         motionCollector = MotionSensorCollector(this, targetHz = 50) { batch ->
             db.insertMotionBatch(jid, batch)
+            val imuEvents = imuStopDetector?.processBatch(batch).orEmpty()
+            if (imuEvents.isNotEmpty()) {
+                db.insertEvents(jid, imuEvents)
+            }
         }.also { it.start() }
 
         broadcastStatus()
@@ -207,7 +214,9 @@ class MrtRecordingService : Service() {
         handler.removeCallbacks(telemetryTicker)
         gpsCollector?.stop()
         motionCollector?.stop()
-        val flushed = detector?.flush().orEmpty()
+        val flushedGps = detector?.flush().orEmpty()
+        val flushedImu = imuStopDetector?.flush().orEmpty()
+        val flushed = flushedGps + flushedImu
         if (jid != null) {
             if (flushed.isNotEmpty()) db.insertEvents(jid, flushed)
             val nowUtc = System.currentTimeMillis()
@@ -290,6 +299,7 @@ class MrtRecordingService : Service() {
             putExtra("sample_count", motionCollector?.sampleCount ?: 0L)
             putExtra("accel_hz", motionCollector?.achievedAccelHz() ?: 0.0)
             putExtra("recorded_stations", recordedStationsCount)
+            putExtra("imu_stops", imuStopDetector?.detectedStopCount ?: 0)
             lastBatteryPct?.let { putExtra("battery_pct", it) }
         })
     }
