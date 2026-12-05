@@ -224,17 +224,24 @@ class MrtRecordingActivity : AppCompatActivity() {
         return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
+    private fun isPowerSaveMode(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isPowerSaveMode
+    }
+
     private fun refreshScreenOffHealth() {
         val bgOk = hasBackgroundLocation()
         val batOk = isIgnoringBatteryOptimizations()
+        val powerSaveOff = !isPowerSaveMode()
         tvScreenOffHealth.text = when {
-            bgOk && batOk -> "Screen-off GPS: READY (All-the-time location + Unrestricted battery)"
+            bgOk && batOk && powerSaveOff -> "Screen-off GPS: READY (All-the-time location + Unrestricted battery + Power Saving OFF)"
             else -> {
                 val missing = buildList {
+                    if (!powerSaveOff) add("Turn OFF Power Saving Mode (disables screen-off GPS!)")
                     if (!bgOk) add("Background Location (Allow all the time)")
                     if (!batOk) add("Unrestricted Battery")
                 }.joinToString(" + ")
-                "Screen-off GPS WARNING — missing: $missing"
+                "Screen-off GPS WARNING — $missing"
             }
         }
     }
@@ -243,6 +250,15 @@ class MrtRecordingActivity : AppCompatActivity() {
     private fun guideScreenOffSetup() {
         if (!hasRequiredPermissions()) {
             requestPermissions()
+            return
+        }
+        if (isPowerSaveMode()) {
+            Toast.makeText(
+                this,
+                "Power Saving Mode disables GPS when the screen is off. Please turn Power Saving OFF.",
+                Toast.LENGTH_LONG
+            ).show()
+            startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
             return
         }
         if (!hasBackgroundLocation() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -257,7 +273,7 @@ class MrtRecordingActivity : AppCompatActivity() {
             startActivity(intent)
             return
         }
-        Toast.makeText(this, "Screen-off GPS & Unrestricted Battery are already enabled.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Screen-off GPS, Unrestricted Battery & Power Saving OFF are all ready.", Toast.LENGTH_SHORT).show()
     }
 
     private fun hasRequiredPermissions(): Boolean {

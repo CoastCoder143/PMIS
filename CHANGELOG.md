@@ -1,5 +1,13 @@
 # Changelog (CHANGELOG.md)
 
+## [0.3.0] - 2026-12-06
+### Added
+- `PowerManager.isPowerSaveMode` check in `MrtRecordingActivity` screen-off GPS readiness banner with one-tap redirect to Battery Saver settings (since Power Saving Mode forces `GPS_DISABLED_WHEN_SCREEN_OFF` even when battery-whitelisted).
+- Unit tests in Kotlin and Python verifying smooth seated train stop separation (`0.08 m/s²` stopped vs `0.22 m/s²` cruising).
+
+### Changed
+- Upgraded Kotlin `ImuStopDetector` and Python `detect_imu_dwells` from fixed thresholds (`imu_dwell_v1.0.0`) to causal adaptive rolling-quantile baseline **`imu_dwell_v2.0.0`** (240 s trailing `p15`–`p75` contrast), calibrated across 4 real `SM-A326B` EWL and TEL field rides (`16/16` stops recovered on 41-min zero-GPS night EWL ride; `12/12` on morning EWL; `5/5` on Dec 3 EWL).
+
 ## [0.2.0] - 2026-12-05
 ### Added
 - On-device streaming 50 Hz IMU stop/dwell detector `ImuStopDetector` (`imu_dwell_v1.0.0`) wired into `MrtRecordingService` and live status UI, calibrated from Stage A Samsung `SM-A326B` EWL field observations.

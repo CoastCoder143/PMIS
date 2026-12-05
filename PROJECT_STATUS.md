@@ -1,41 +1,36 @@
 # Project Status (PROJECT_STATUS.md)
 
-**Last Updated:** 2026-12-05  
+**Last Updated:** 2026-12-06  
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-Stage A outdoor EWL field ride (`EW21` → `EW26` on Samsung `SM-A326B`) analyzed `[Independently Verified]`; `org.pmis.app` upgraded to **v0.2.0** (`gps_passage_v1.1.0` + `imu_dwell_v1.0.0` + screen-off GPS/battery readiness UI) and built locally on Windows; ready to sideload v0.2.0 APK via `adb install -r` and re-test screen-off GPS survival.
+Multi-ride Stage A & Stage B field trials on Samsung `SM-A326B` (`2026-12-05`, 5 trials / `177 MB` / `1.22M` 50 Hz IMU samples, `0` drops) analyzed `[Independently Verified]`; Power Saving Mode disabled (`GPS_DISABLED_WHEN_SCREEN_OFF` → `NO_CHANGE`); `org.pmis.app` upgraded to **v0.3.0** (`PowerManager.isPowerSaveMode` guard + adaptive **`imu_dwell_v2.0.0`**).
 
 ## Completed Work
-- **Repository & Governance:** Initialized Git repo (`main`), Apache-2.0 `LICENSE`, `AGENTS.md`, `DECISIONS.md` (ADR-001 through ADR-008), `ROADMAP.md`, `KNOWN_ISSUES.md` (KI-001 through KI-008), `CHANGELOG.md`, `.gitignore`.
+- **Repository & Governance:** Initialized Git repo (`main`), Apache-2.0 `LICENSE`, `AGENTS.md`, `DECISIONS.md` (ADR-001 through ADR-009), `ROADMAP.md`, `KNOWN_ISSUES.md` (KI-001 through KI-009), `CHANGELOG.md`, `.gitignore`.
 - **Portable Android Toolchain:** Installed Temurin JDK `17.0.21.1+2`, Android SDK `platforms;android-35` + `build-tools;35.0.0` + `platform-tools` (`adb`), and Gradle `8.10.2` under `%USERPROFILE%\Android\toolchain\`.
-- **Stage A Outdoor EWL Field Ride Analysis (`SM-A326B`, `2026-12-03`):**
-  - Analyzed real EWL journey `mrt_ewl_1796308224020_24182b` (`EW21` Buona Vista → `EW26` Lakeside, `836.4 s`, `382` GPS fixes, `209,048` 50 Hz IMU rows, `0` dropped samples, `82% → 81%` battery, `33.4–33.6 °C`).
-  - Identified Samsung One UI screen-off GPS pausing (`122.6 s` and `321.5 s` gaps), Android re-stamped cached resume fixes (`speed_mps = null`), and the resulting false `0.0 m/s` `EW23` departure (`137 s` dwell).
-  - Applied ADB Unrestricted battery whitelist (`dumpsys deviceidle whitelist +org.pmis.app`, standby bucket `5` EXEMPTED, `RUN_IN_BACKGROUND=allow`) on `SM-A326B`.
-- **PMIS v0.2.0 Fixes, Android Build & Unit Tests:**
-  - **Point 1 (Screen-Off GPS):** Added `ACCESS_BACKGROUND_LOCATION` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` to `AndroidManifest.xml` plus live screen-off GPS/battery status and guided setup button in `MrtRecordingActivity`.
-  - **Point 2 (`gps_passage_v1.1.0`):** Updated Kotlin `GpsStationPassageDetector.kt` and Python `gps_station_detector.py` to reject post-gap re-stamped cached fixes, block false `0.0 m/s` post-gap departures, avoid CPA interpolation across gaps, and emit Kotlin `missing_station` events.
-  - **Point 3 (`imu_dwell_v1.0.0`):** Added field-calibrated streaming 50 Hz `ImuStopDetector.kt` wired into `MrtRecordingService.kt`, plus Python `detect_imu_dwells` and `fuse_gps_and_imu_dwells` (validated on the real EWL ride: cleanly recovers `EW23` true departure, `EW24` Jurong East, and `EW25` Chinese Garden).
-  - `.\gradlew.bat test assembleDebug --no-daemon` succeeded (`BUILD SUCCESSFUL`), passing `:core:test` and `:modules:mrt:test` and building `android/app/build/outputs/apk/debug/app-debug.apk` (`v0.2.0`).
-  - `23/23` Python `unittest` cases pass.
+- **Multi-Ride Field Trials Analysis (`SM-A326B`, `2026-12-03` & `2026-12-05`):**
+  - Pulled & backed up `5` v0.2.0 field trials (`data/field_recordings/sm_a326b_trials_20261206/`, gitignored): AM EWL (`EW26 → EW19 → Tunnel`, 28.3 min), TEL Tunnel (`TE4 → TE8`, 10.1 min, manual mark `TE5 @ 18:38:41`), 2 short boarding checks, and Night EWL (`EW10 → EW26`, 41.3 min, `618,484` IMU rows, `63% → 60%` battery).
+  - Diagnosed `0` GPS fixes on night EWL & screen-off GPS gaps on AM EWL: **Power Saving Mode (`low_power = 1`)** forced `GPS_DISABLED_WHEN_SCREEN_OFF`, overriding both `ACCESS_BACKGROUND_LOCATION` and `deviceidle whitelist` (plus Airplane Mode cold start). Disabled Power Saving on `SM-A326B` (`location power save mode` → `NO_CHANGE`).
+  - Diagnosed fixed-threshold IMU merging on smooth seated rides (`cruising 0.21–0.25 m/s²` below v1.0.0 `0.26 m/s²` exit) and calibrated **`imu_dwell_v2.0.0`** across all 4 real MRT rides (`5/5` Dec 3 EWL, `12/12` Dec 5 AM EWL, `16/16` Dec 5 Night EWL zero-GPS stops `EW11..EW26`, `4/5` TEL tunnel).
+- **PMIS v0.3.0 Android & Python Upgrade:**
+  - Added `PowerManager.isPowerSaveMode` detection + Battery Saver settings shortcut to `MrtRecordingActivity` screen-off GPS banner.
+  - Upgraded Kotlin `ImuStopDetector.kt` and Python `motion_analyzer.py` (`detect_imu_dwells`) to **`imu_dwell_v2.0.0`** (causal 240 s trailing `p15`–`p75` adaptive hysteresis) + unit tests in Kotlin & Python.
+  - `gps_passage_v1.1.0` stale-fix guard & `missing_station` parity verified in field (zero bogus post-gap departures on `2026-12-05` AM EWL).
 - **Device Cleanup & Mobile Linux (`SM-A326B`):**
-  - Reclaimed **~30.4 GiB** (`31,869,604 KB`) by removing Tier A (18), Tier B (15), non-sensitive Group A (93), and Group B + `fakegps` (20) packages + `pm trim-caches` (`63 GB` free / `43%` used).
-  - Installed official GitHub-signed **Termux (`v0.118.3`, arm64-v8a)** and **Termux:API (`v0.53.0`)** and pushed `termux_device_audit.sh` to `/storage/emulated/0/Download/`.
+  - Reclaimed **~30.4 GiB**, installed GitHub-signed **Termux (`v0.118.3`)** + **Termux:API (`v0.53.0`)**.
 - **Official Singapore MRT Reference Database & Python Core:** Built & validated `150` canonical MRT stations (`145` operational) and `336` directional edges (`0` errors).
 
 ## Pending / Physical Verification Needed
-- **Install v0.2.0 APK on `SM-A326B` (and/or OnePlus Nord 4)** via `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
-- **Stage A Follow-Up Field Ride (v0.2.0):** Grant **Allow all the time** location + **Unrestricted** battery via the in-app button, lock screen during an EWL ride, and confirm continuous 1 Hz GPS + live `imu_stop_arrival`/`imu_stop_departure` events.
-- **Stage B Underground Field Ride** (CCL/DTL/NEL/TEL) to validate `imu_dwell_v1.0.0` underground and calibrate Phase 12 HMM sequence matching.
+- **Stage A Verification Ride (v0.3.0 with Power Saving OFF):** Confirm continuous 1 Hz screen-off GPS on an above-ground EWL ride + live `imu_dwell_v2.0.0` stop separation.
+- **Phase 12 Underground Station Sequence Matcher (HMM/DP):** Use the backed-up `Dec 5` TEL tunnel & 41-min Night EWL recordings to map `imu_dwell_v2.0.0` stops onto exact underground station IDs automatically.
 - **OnePlus Nord 4 (`CPH2663`)** USB ADB hardware audit & APK installation.
 - First-time Termux package installation (`pkg update && pkg upgrade && pkg install python git sqlite openssh termux-api`).
 
 ## Required User Actions
-1. **Plug in `SM-A326B` (or OnePlus Nord 4)** via USB to install `app-debug.apk` (`v0.2.0`) via ADB.
-2. **In PMIS v0.2.0 on the phone:** Open **MRT Recording** → tap **Fix Screen-Off GPS & Battery** to grant *Allow all the time* location and *Unrestricted* battery, and confirm PMIS is in Samsung's *Never sleeping apps*.
-3. **Run Stage A v0.2.0 verification ride** with screen locked and export the journey.
+1. **Before riding:** Verify PMIS shows **`Screen-off GPS: READY (All-the-time location + Unrestricted battery + Power Saving OFF)`** and give GPS ~30–60 s outdoors if Airplane Mode is ON (no A-GPS) before entering a train/tunnel.
+2. Safe to delete the 5 old trials from the phone — full backups are stored locally in `data/field_recordings/sm_a326b_trials_20261206/` (gitignored).
 
 ## Immediate Next Steps
-1. Sideload `v0.2.0` APK onto connected phone and verify screen-off GPS continuity.
-2. Collect Stage B underground ride and begin Phase 12 HMM underground station matcher.
+1. Verify continuous screen-off GPS on the next v0.3.0 EWL ride (with Power Saving OFF).
+2. Build Phase 12 underground station sequence matcher using the saved TEL & EWL tunnel IMU datasets.

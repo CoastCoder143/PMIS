@@ -7,26 +7,39 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 data class ImuDwellConfig(
-    val enterThresholdMps2: Double = 0.22,
-    val exitThresholdMps2: Double = 0.26,
+    val baselineWindowSeconds: Int = 240,
+    val warmupSeconds: Int = 45,
+    val minContrastMps2: Double = 0.06,
+    val enterContrastFraction: Double = 0.35,
+    val exitContrastFraction: Double = 0.52,
+    val minFloorEnterMps2: Double = 0.10,
+    val maxCapEnterMps2: Double = 0.23,
+    val minHysteresisGapMps2: Double = 0.025,
+    val warmupEnterMps2: Double = 0.18,
+    val warmupExitMps2: Double = 0.22,
+    val flatEnterMps2: Double = 0.16,
+    val flatExitMps2: Double = 0.20,
     val medianWindowSeconds: Int = 5,
-    val minDwellSeconds: Int = 12,
-    val mergeGapSeconds: Int = 45,
+    val minDwellSeconds: Int = 10,
+    val mergeGapSeconds: Int = 35,
     val lpfGravityAlpha: Double = 0.92
 )
 
 /**
- * Field-calibrated streaming 50 Hz IMU stop/dwell detector for MRT journeys.
+ * Adaptive field-calibrated streaming 50 Hz IMU stop/dwell detector for MRT journeys.
  *
- * Algorithm ID: imu_dwell_v1.0.0
- * Calibrated from Stage A SM-A326B East-West Line field observations:
+ * Algorithm ID: imu_dwell_v2.0.0
+ * Calibrated across 4 real SM-A326B MRT field rides (Dec 3 pocket EWL, Dec 5 AM EWL,
+ * Dec 5 TEL underground tunnel, and Dec 5 41-min night EWL across 16 stops):
  *   - Aggregates rotation-invariant |linear_acceleration| into 1-second buckets
  *     using monotonic elapsedRealtimeNs (falling back to LPF gravity-subtracted
  *     accelerometer if linear_acceleration is absent).
- *   - Smooths with a centered 5-second moving median to suppress single-second jolts.
- *   - Applies hysteresis (enter <= 0.22 m/s^2, exit > 0.26 m/s^2) and minimum dwell >= 12 s.
- *   - Merges sub-dwells separated by < 45 s so passenger phone-handling bursts during a
- *     station stop do not split one dwell into two (no Singapore MRT stations are <45 s apart).
+ *   - Smooths with a centered 5-second moving median to suppress single-second rail jolts.
+ *   - Adapts enter/exit thresholds continuously from a trailing 240-second quantile window
+ *     (p15 quiet floor vs p75 cruising motion) so both noisy pocket rides and smooth seated
+ *     underground rides separate individual station stops cleanly without giant merged blobs.
+ *   - Merges sub-dwells separated by < 35 s so brief phone-handling bursts inside a stop do
+ *     not split a single station dwell into two.
  *
  * Note: confidenceScore (0.70) is an uncalibrated heuristic score, not a calibrated probability.
  * Emits stationId = null to avoid fabricating station IDs without GPS or HMM sequence alignment.
@@ -35,8 +48,8 @@ class ImuStopDetector(
     private val config: ImuDwellConfig = ImuDwellConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "imu_dwell_v1.0.0"
-        const val DETECTION_METHOD = "imu_linear_accel_hysteresis"
+        const val ALGORITHM_VERSION = "imu_dwell_v2.0.0"
+        const val DETECTION_METHOD = "imu_adaptive_linear_accel_hysteresis"
     }
 
     private data class SecBucket(
@@ -77,8 +90,9 @@ class ImuStopDetector(
     private var curMagSum = 0.0
     private var curCount = 0
 
-    // Completed 1-second buckets for rolling median evaluation
+    // Completed 1-second buckets and smoothed series for causal rolling baseline
     private val buckets = ArrayList<SecBucket>()
+    private val smoothed = ArrayList<Double>()
     private var nextEvalIdx = 0
 
     // Hysteresis dwell tracking
@@ -123,7 +137,6 @@ class ImuStopDetector(
     fun flush(): List<DetectedStationEvent> {
         val emitted = mutableListOf<DetectedStationEvent>()
         finalizeCurrentBucket()
-        // Evaluate all remaining buffered buckets (edge windows shrink naturally)
         while (nextEvalIdx < buckets.size) {
             emitted.addAll(evaluateBucket(nextEvalIdx))
             nextEvalIdx++
@@ -195,6 +208,30 @@ class ImuStopDetector(
         curMagSum = 0.0
     }
 
+    private fun adaptiveThresholds(idx: Int): Pair<Double, Double> {
+        val wLo = maxOf(0, idx - config.baselineWindowSeconds + 1)
+        val count = idx - wLo + 1
+        if (count < config.warmupSeconds) {
+            return config.warmupEnterMps2 to config.warmupExitMps2
+        }
+        val win = DoubleArray(count) { k -> smoothed[wLo + k] }
+        win.sort()
+        val p15 = win[(count * 0.15).toInt().coerceIn(0, count - 1)]
+        val p75 = win[(count * 0.75).toInt().coerceIn(0, count - 1)]
+        val contrast = p75 - p15
+        if (contrast < config.minContrastMps2) {
+            return config.flatEnterMps2 to config.flatExitMps2
+        }
+        val enterTh = (p15 + config.enterContrastFraction * contrast)
+            .coerceIn(config.minFloorEnterMps2, config.maxCapEnterMps2)
+        val rawExit = p15 + config.exitContrastFraction * contrast
+        val exitTh = minOf(
+            config.maxCapEnterMps2 + 0.04,
+            maxOf(enterTh + config.minHysteresisGapMps2, rawExit)
+        )
+        return enterTh to exitTh
+    }
+
     private fun evaluateBucket(idx: Int): List<DetectedStationEvent> {
         val half = config.medianWindowSeconds / 2
         val lo = maxOf(0, idx - half)
@@ -202,17 +239,19 @@ class ImuStopDetector(
         val window = DoubleArray(hi - lo + 1) { k -> buckets[lo + k].meanMag }
         window.sort()
         val med = window[window.size / 2]
+        smoothed.add(med)
+
+        val (enterTh, exitTh) = adaptiveThresholds(smoothed.size - 1)
 
         val emitted = mutableListOf<DetectedStationEvent>()
-        if (!inDwell && med <= config.enterThresholdMps2) {
+        if (!inDwell && med <= enterTh) {
             inDwell = true
             dwellStartIdx = idx
-        } else if (inDwell && med > config.exitThresholdMps2) {
+        } else if (inDwell && med > exitTh) {
             closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
             inDwell = false
         }
 
-        // Flush a pending stop once enough time has elapsed that no merge is possible
         val pending = pendingStop
         if (pending != null && !inDwell) {
             val gapS = buckets[idx].secIdx - pending.endSecIdx

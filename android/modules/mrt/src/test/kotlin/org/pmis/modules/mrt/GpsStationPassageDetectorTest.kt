@@ -165,4 +165,33 @@ class GpsStationPassageDetectorTest {
         val stop2DurS = (departures[1].eventElapsedNs - arrivals[1].eventElapsedNs) / 1e9
         assertTrue("Expected stop 2 dwell >= 20s, got $stop2DurS", stop2DurS >= 20.0)
     }
+
+    @Test
+    fun imuStopDetectorSeparatesSmoothSeatedTrainStopsBelowOldFixedThreshold() {
+        val imu = ImuStopDetector()
+        val events = mutableListOf<DetectedStationEvent>()
+        var tNs = 1_000_000_000L
+        var utc = 1_796_483_369_000L
+
+        fun feedSeconds(seconds: Int, mag: Float) {
+            val batch = mutableListOf<MotionSample>()
+            repeat(seconds * 50) {
+                batch += MotionSample("linear_acceleration", utc, tNs, mag, 0f, 0f, 3)
+                tNs += 20_000_000L
+                utc += 20L
+            }
+            events += imu.processBatch(batch)
+        }
+
+        // Smooth seated ride (like Dec 5 Night EWL): cruising=0.22 m/s^2, stopped=0.08 m/s^2
+        // Previously fixed 0.26 m/s^2 exit merged all of these into a single 1300s blob!
+        repeat(4) {
+            feedSeconds(80, 0.22f)
+            feedSeconds(25, 0.08f)
+        }
+        feedSeconds(60, 0.22f)
+        events += imu.flush()
+
+        assertEquals(4, imu.detectedStopCount)
+    }
 }

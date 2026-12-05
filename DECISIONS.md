@@ -56,3 +56,13 @@
   2. Upgrade both Kotlin and Python GPS detectors to `gps_passage_v1.1.0`: preserve raw fixes in SQLite (immutability), reject re-stamped post-gap cached fixes (`dt > 5 s` with identical coordinates `< 1 m` or `gps` `speed_mps == null`), block `0.0 m/s` / post-gap exit departures, and emit `missing_station` events in Kotlin matching Python.
   3. Implement `imu_dwell_v1.0.0` (1-second bucketed `|linear_acceleration|`, 5-second centered median, hysteresis `enter <= 0.22 m/s²` / `exit > 0.26 m/s²`, `min_dwell >= 12 s`, `45 s` inter-station merge window) in Kotlin (`ImuStopDetector`, wired into `MrtRecordingService`) and Python (`detect_imu_dwells` + `fuse_gps_and_imu_dwells`).
 - **Consequences:** Raw data remains immutable; on-device recording logs unlabelled IMU dwells (`station_id = null`) without fabricating station IDs, while offline fusion recovers blackout stations and true departures with explicit `probable` confidence and `gps_available = false`.
+
+## ADR-009: Power-Saving Mode Detection & Adaptive Rolling IMU Dwell Baseline (`imu_dwell_v2.0.0`)
+- **Status:** Accepted (2026-12-06)
+- **Context:** Multi-ride field trials on Samsung `SM-A326B` (`2026-12-05`, 5 trials / `177 MB` SQLite / `1.22M` 50 Hz IMU samples, `0` drops) revealed two root causes `[Independently Verified]`:
+  1. Android Power Saving Mode (`low_power = 1`) sets `LocationManager` policy to `GPS_DISABLED_WHEN_SCREEN_OFF`, overriding both `ACCESS_BACKGROUND_LOCATION` and `deviceidle whitelist`. Combined with Airplane Mode (no A-GPS after 12.5 h), the 41-min night EWL ride (`EW10` → `EW26`) never completed a cold GPS lock (`0` GPS fixes).
+  2. On smooth seated rides (`Dec 5` night EWL & TEL tunnel), cruising `|linear_acceleration|` dropped to `0.21–0.25 m/s²` (below `imu_dwell_v1.0.0`'s fixed `0.26 m/s²` exit threshold), merging 16 distinct stops into 4 giant dwells up to `1,309 s`.
+- **Decision:**
+  1. Check `PowerManager.isPowerSaveMode` in `MrtRecordingActivity`'s screen-off readiness banner and direct the user to `Settings.ACTION_BATTERY_SAVER_SETTINGS` if enabled.
+  2. Upgrade Kotlin `ImuStopDetector` and Python `detect_imu_dwells` to `imu_dwell_v2.0.0`: causal trailing 240-second quantile baseline (`p15` quiet floor vs `p75` cruising, `enter = p15 + 0.35 * contrast` clamped `[0.10, 0.23]`, `exit = p15 + 0.52 * contrast`, `min_dwell = 10 s`, `merge_gap = 35 s`).
+- **Consequences:** Validated across all 4 real MRT rides (`Dec 3` EWL: `5/5`, `Dec 5 AM` EWL: `12/12`, `Dec 5 Night` EWL: `16/16` stops across `EW11`–`EW26` with `0` GPS, `Dec 5` TEL tunnel: `4/5`) while remaining 100% causal, streaming, and O(1) per sample on-device.

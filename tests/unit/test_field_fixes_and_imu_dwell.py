@@ -172,6 +172,35 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         self.assertGreaterEqual(res["dwells"][0]["dwell_s"], 35.0)
         self.assertGreaterEqual(res["dwells"][1]["dwell_s"], 20.0)
 
+    def test_imu_dwell_v2_separates_smooth_seated_train_stops(self) -> None:
+        rows = []
+        t_ns = 1_000_000_000
+        utc = 1_796_483_369_000
+
+        def append_secs(seconds: int, mag: float) -> None:
+            nonlocal t_ns, utc
+            for _ in range(seconds * 50):
+                rows.append({
+                    "sensor_type": "linear_acceleration",
+                    "utc_epoch_ms": utc,
+                    "elapsed_realtime_ns": t_ns,
+                    "x": mag,
+                    "y": 0.0,
+                    "z": 0.0,
+                })
+                t_ns += 20_000_000
+                utc += 20
+
+        # Smooth seated ride: cruising 0.22 m/s^2, stopped 0.08 m/s^2 (broke v1.0.0 fixed 0.26 exit)
+        for _ in range(4):
+            append_secs(80, 0.22)
+            append_secs(25, 0.08)
+        append_secs(60, 0.22)
+
+        res = detect_imu_dwells(rows)
+        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.0.0")
+        self.assertEqual(len(res["dwells"]), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

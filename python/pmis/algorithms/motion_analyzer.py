@@ -162,18 +162,45 @@ def analyze_motion_segments(motion_rows: list[dict[str, Any]], config: MotionCon
     }
 
 
-IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v1.0.0"
+IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.0.0"
 
 
 @dataclass(frozen=True)
 class ImuDwellConfig:
-    """Field-calibrated 50 Hz IMU stop/dwell detector config (mirrors Kotlin ImuStopDetector)."""
-    enter_threshold_mps2: float = 0.22
-    exit_threshold_mps2: float = 0.26
+    """Adaptive field-calibrated 50 Hz IMU stop/dwell detector config (mirrors Kotlin ImuStopDetector)."""
+    baseline_window_s: int = 240
+    warmup_s: int = 45
+    min_contrast_mps2: float = 0.06
+    enter_contrast_fraction: float = 0.35
+    exit_contrast_fraction: float = 0.52
+    min_floor_enter_mps2: float = 0.10
+    max_cap_enter_mps2: float = 0.23
+    min_hysteresis_gap_mps2: float = 0.025
+    warmup_enter_mps2: float = 0.18
+    warmup_exit_mps2: float = 0.22
+    flat_enter_mps2: float = 0.16
+    flat_exit_mps2: float = 0.20
     median_window_s: int = 5
-    min_dwell_s: float = 12.0
-    merge_gap_s: float = 45.0
+    min_dwell_s: float = 10.0
+    merge_gap_s: float = 35.0
     lpf_gravity_alpha: float = 0.92
+
+
+def _adaptive_thresholds(smooth: list[float], idx: int, cfg: ImuDwellConfig) -> tuple[float, float]:
+    w_lo = max(0, idx - cfg.baseline_window_s + 1)
+    win = sorted(smooth[w_lo : idx + 1])
+    n = len(win)
+    if n < cfg.warmup_s:
+        return cfg.warmup_enter_mps2, cfg.warmup_exit_mps2
+    p15 = win[min(n - 1, int(n * 0.15))]
+    p75 = win[min(n - 1, int(n * 0.75))]
+    contrast = p75 - p15
+    if contrast < cfg.min_contrast_mps2:
+        return cfg.flat_enter_mps2, cfg.flat_exit_mps2
+    enter_th = min(cfg.max_cap_enter_mps2, max(cfg.min_floor_enter_mps2, p15 + cfg.enter_contrast_fraction * contrast))
+    raw_exit = p15 + cfg.exit_contrast_fraction * contrast
+    exit_th = min(cfg.max_cap_enter_mps2 + 0.04, max(enter_th + cfg.min_hysteresis_gap_mps2, raw_exit))
+    return enter_th, exit_th
 
 
 def detect_imu_dwells(
@@ -182,7 +209,7 @@ def detect_imu_dwells(
 ) -> dict[str, Any]:
     """Detect MRT station dwell windows from 50 Hz linear_acceleration (or LPF accelerometer).
 
-    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v1.0.0) calibrated on SM-A326B EWL field data.
+    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v2.0.0), calibrated across 4 real SM-A326B rides.
     """
     cfg = config or ImuDwellConfig()
     lin_rows = [r for r in motion_rows if r.get("sensor_type") == "linear_acceleration"]
@@ -251,7 +278,7 @@ def detect_imu_dwells(
         })
 
     half = cfg.median_window_s // 2
-    smooth = []
+    smooth: list[float] = []
     for i in range(len(buckets)):
         lo = max(0, i - half)
         hi = min(len(buckets), i + half + 1)
@@ -262,10 +289,11 @@ def detect_imu_dwells(
     in_dwell = False
     d_start = 0
     for i, val in enumerate(smooth):
-        if not in_dwell and val <= cfg.enter_threshold_mps2:
+        enter_th, exit_th = _adaptive_thresholds(smooth, i, cfg)
+        if not in_dwell and val <= enter_th:
             in_dwell = True
             d_start = i
-        elif in_dwell and val > cfg.exit_threshold_mps2:
+        elif in_dwell and val > exit_th:
             end_i = i - 1
             if end_i >= d_start:
                 dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
@@ -305,7 +333,7 @@ def detect_imu_dwells(
         ev_common = {
             "station_id": None,
             "timestamp_uncertainty_s": 2.0,
-            "detection_method": "imu_linear_accel_hysteresis",
+            "detection_method": "imu_adaptive_linear_accel_hysteresis",
             "supporting_evidence": {
                 "dwell_s": dur_s,
                 "mean_linear_accel_mps2": mean_a,
