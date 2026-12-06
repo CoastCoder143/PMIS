@@ -81,7 +81,7 @@ class MrtRecordingActivity : AppCompatActivity() {
         tvStatus = findViewById(R.id.tvRecordingStatus)
 
         val net = MrtAssetRepository.loadNetwork(this)
-        val lines = net.lines.keys.sorted()
+        val lines = listOf("AUTO (Multi-Line)") + net.lines.keys.sorted()
         spinnerLine.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, lines)
         spinnerDirection.adapter = ArrayAdapter(
             this,
@@ -93,7 +93,7 @@ class MrtRecordingActivity : AppCompatActivity() {
             .filter { it.operationalStatus == "operational" }
             .sortedBy { it.stationId }
         stationIds = listOf("") + operational.map { it.stationId }
-        val stationLabels = listOf("(Optional Boarding Station)") + operational.map { "${it.stationId} — ${it.stationName}" }
+        val stationLabels = listOf("(Optional: Pick Station to Start / Confirm)") + operational.map { "${it.stationCodes} — ${it.stationName}" }
         spinnerBoarding.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, stationLabels)
 
         btnStart.setOnClickListener {
@@ -101,7 +101,8 @@ class MrtRecordingActivity : AppCompatActivity() {
                 requestPermissions()
                 return@setOnClickListener
             }
-            val line = spinnerLine.selectedItem.toString()
+            val rawLine = spinnerLine.selectedItem.toString()
+            val line = if (rawLine.startsWith("AUTO")) "AUTO" else rawLine
             val dirSel = spinnerDirection.selectedItem.toString()
             val dir = if (dirSel == "Auto-detect") null else dirSel
             val boardIdx = spinnerBoarding.selectedItemPosition
@@ -127,11 +128,12 @@ class MrtRecordingActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnManualConfirm).setOnClickListener {
             val boardIdx = spinnerBoarding.selectedItemPosition
             val stnId = if (boardIdx > 0) stationIds[boardIdx] else null
+            val label = if (boardIdx > 0) stationLabels[boardIdx] else "Unlabelled mark"
             startService(Intent(this, MrtRecordingService::class.java).apply {
                 action = MrtRecordingService.ACTION_MANUAL_CONFIRM
                 putExtra(MrtRecordingService.EXTRA_STATION_ID, stnId)
             })
-            Toast.makeText(this, "Manual ground-truth mark recorded.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Confirmed station: $label", Toast.LENGTH_SHORT).show()
         }
 
         btnScreenOffSetup.setOnClickListener {
@@ -178,33 +180,53 @@ class MrtRecordingActivity : AppCompatActivity() {
         val elapsed = intent.getLongExtra("elapsed_s", 0L)
         val mins = elapsed / 60L
         val secs = elapsed % 60L
+        val activeLine = intent.getStringExtra("active_line") ?: "AUTO"
         val latest = intent.getStringExtra("latest_station") ?: "-"
         val next = intent.getStringExtra("next_station") ?: "-"
         val gpsOk = intent.getBooleanExtra("gps_available", false)
         val gpsFixes = intent.getIntExtra("gps_fix_count", 0)
+        val satsUsed = intent.getIntExtra("gnss_sats_used", 0)
+        val satsVis = intent.getIntExtra("gnss_sats_visible", 0)
+        val avgCn0 = intent.getDoubleExtra("gnss_avg_cn0", 0.0)
         val samples = intent.getLongExtra("sample_count", 0L)
         val accelHz = intent.getDoubleExtra("accel_hz", 0.0)
+        val steps = intent.getLongExtra("step_count", 0L)
         val stnEvents = intent.getIntExtra("recorded_stations", 0)
         val imuStops = intent.getIntExtra("imu_stops", 0)
+        val motionState = intent.getStringExtra("motion_state") ?: "INITIALIZING"
+        val roughRms = intent.getDoubleExtra("roughness_rms", 0.0)
+        val roughLabel = intent.getStringExtra("roughness_label") ?: "Smooth"
+        val magUt = intent.getDoubleExtra("mag_ut", 0.0)
+        val magStd = intent.getDoubleExtra("mag_std_ut", 0.0)
+        val magLabel = intent.getStringExtra("mag_traction_label") ?: "Idle"
         val bat = if (intent.hasExtra("battery_pct")) "${intent.getFloatExtra("battery_pct", 0f).toInt()}%" else "--"
+
+        val satDiag = when {
+            satsVis == 0 -> "0/0 sats (tunnel / no sky)"
+            satsUsed == 0 -> "0/$satsVis sats (locking, ${"%.1f".format(avgCn0)} dB-Hz)"
+            else -> "$satsUsed/$satsVis sats (${"%.1f".format(avgCn0)} dB-Hz)"
+        }
 
         val gpsLine = if (intent.hasExtra("last_lat") && intent.hasExtra("last_lon")) {
             val lat = intent.getDoubleExtra("last_lat", 0.0)
             val lon = intent.getDoubleExtra("last_lon", 0.0)
             val acc = if (intent.hasExtra("last_accuracy_m")) "±${"%.1f".format(intent.getDoubleExtra("last_accuracy_m", 0.0))} m" else ""
             val spd = if (intent.hasExtra("last_speed_mps")) "${"%.1f".format(intent.getDoubleExtra("last_speed_mps", 0.0))} m/s" else ""
-            "GPS: ${if (gpsOk) "OK" else "Stale"} ($gpsFixes fixes)\n  ${"%.5f".format(lat)}, ${"%.5f".format(lon)} ($acc $spd)"
+            "GPS: ${if (gpsOk) "OK" else "Stale"} — $satDiag ($gpsFixes fixes)\n  ${"%.5f".format(lat)}, ${"%.5f".format(lon)} ($acc $spd)"
         } else {
-            "GPS: Searching satellites ($gpsFixes fixes)\n  Move near window or outdoors for satellite fix"
+            "GPS: $satDiag ($gpsFixes fixes)"
         }
 
         tvStatus.text = buildString {
-            appendLine("Status: RECORDING ●")
+            appendLine("Status: RECORDING ● | Active Line: $activeLine")
             appendLine("Elapsed: ${"%02d:%02d".format(mins, secs)} (${elapsed}s) | Battery: $bat")
             appendLine(gpsLine)
+            appendLine("Motion: $motionState | Steps: $steps")
+            appendLine("Roughness: ${"%.3f".format(roughRms)} m/s² ($roughLabel)")
+            appendLine("Magnetics: ${"%.0f".format(magUt)} µT (σ=${"%.1f".format(magStd)} — $magLabel)")
             appendLine("IMU: $samples samples (~${"%.1f".format(accelHz)} Hz accel)")
             appendLine("Latest station: $latest | Next: $next")
-            append("Station events: $stnEvents | IMU stops: $imuStops")
+            append("GPS station events: $stnEvents | IMU stops: $imuStops")
         }
     }
 
@@ -286,6 +308,9 @@ class MrtRecordingActivity : AppCompatActivity() {
 
     private fun requestPermissions() {
         val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            perms.add(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }

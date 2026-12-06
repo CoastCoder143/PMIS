@@ -13,6 +13,18 @@ class MrtNetworkGraph(
     private val adj: Map<Pair<String, String>, List<MrtEdge>> =
         edges.groupBy { it.lineCode to it.fromStationId }
 
+    private val edgesByFrom: Map<String, List<MrtEdge>> =
+        edges.groupBy { it.fromStationId }
+
+    private val stationLines: Map<String, List<String>> = buildMap {
+        val grouped = memberships
+            .filter { it.branchName != "non_operational" }
+            .groupBy { it.stationId }
+        for ((sid, list) in grouped) {
+            put(sid, list.map { it.lineCode }.distinct())
+        }
+    }
+
     private val lineStations: Map<String, List<MrtStation>> = buildMap {
         val grouped = memberships
             .filter { it.branchName != "non_operational" }
@@ -30,8 +42,16 @@ class MrtNetworkGraph(
         }
     }
 
+    private val allOperational: List<MrtStation> =
+        stations.values.filter { it.operationalStatus == "operational" }
+
     fun operationalStationsOnLine(lineCode: String): List<MrtStation> =
         lineStations[lineCode].orEmpty()
+
+    fun allOperationalStations(): List<MrtStation> = allOperational
+
+    fun linesForStation(stationId: String): List<String> =
+        stationLines[stationId].orEmpty()
 
     fun outgoingEdges(lineCode: String, stationId: String, direction: String? = null): List<MrtEdge> {
         val list = adj[lineCode to stationId].orEmpty()
@@ -41,8 +61,17 @@ class MrtNetworkGraph(
     fun getEdge(lineCode: String, fromId: String, toId: String): MrtEdge? =
         adj[lineCode to fromId]?.firstOrNull { it.toStationId == toId }
 
+    fun findConnectingEdgeAnyLine(fromId: String, toId: String): MrtEdge? =
+        edgesByFrom[fromId]?.firstOrNull { it.toStationId == toId }
+
     fun nearestStation(lat: Double, lon: Double, lineCode: String): Pair<MrtStation, Double>? {
         return operationalStationsOnLine(lineCode)
+            .map { it to GeoMath.haversineMeters(lat, lon, it.latitude, it.longitude) }
+            .minByOrNull { it.second }
+    }
+
+    fun nearestStationAnyLine(lat: Double, lon: Double): Pair<MrtStation, Double>? {
+        return allOperational
             .map { it to GeoMath.haversineMeters(lat, lon, it.latitude, it.longitude) }
             .minByOrNull { it.second }
     }
@@ -66,6 +95,15 @@ class MrtNetworkGraph(
         }
         return null
     }
+
+    fun findShortestPathAnyLine(startId: String, endId: String): Pair<String, List<String>>? {
+        val commonLines = linesForStation(startId).intersect(linesForStation(endId).toSet())
+        for (lcode in commonLines) {
+            val p = shortestLinePath(lcode, startId, endId, null)
+            if (p != null) return lcode to p
+        }
+        return null
+    }
 }
 
 data class GpsDetectorConfig(
@@ -82,19 +120,30 @@ data class GpsDetectorConfig(
 )
 
 /**
- * Pure-Kotlin GPS station passage, arrival, departure, and unexpected-stop detector.
- * Algorithm ID: gps_passage_v1.1.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
+ * Pure-Kotlin GPS station passage, arrival, departure, multi-line auto-detect & interchange switcher.
+ * Algorithm ID: gps_passage_v1.2.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
  */
 class GpsStationPassageDetector(
     private val network: MrtNetworkGraph,
-    private val lineCode: String,
+    initialLineCode: String = "AUTO",
     initialDirection: String? = null,
     initialBoardingStationId: String? = null,
     private val config: GpsDetectorConfig = GpsDetectorConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "gps_passage_v1.1.0"
+        const val ALGORITHM_VERSION = "gps_passage_v1.2.0"
+        const val AUTO_LINE = "AUTO"
     }
+
+    var activeLineCode: String? = if (initialLineCode.equals(AUTO_LINE, ignoreCase = true) || initialLineCode.isBlank()) {
+        initialBoardingStationId?.let { sid ->
+            val lines = network.linesForStation(sid)
+            if (lines.size == 1) lines.first() else null
+        }
+    } else {
+        initialLineCode
+    }
+        private set
 
     var inferredDirection: String? = initialDirection
         private set
@@ -119,9 +168,76 @@ class GpsStationPassageDetector(
 
     fun nextExpectedStationName(): String? {
         val refId = activeStation?.stationId ?: lastStationId ?: return null
-        val edges = network.outgoingEdges(lineCode, refId, inferredDirection)
+        val lcode = activeLineCode ?: return null
+        val edges = network.outgoingEdges(lcode, refId, inferredDirection)
         val targetId = edges.firstOrNull()?.toStationId ?: return null
         return network.stations[targetId]?.stationName
+    }
+
+    /**
+     * Allows the user to manually tell PMIS which station they are currently at (even underground
+     * or when switching lines at an interchange). Updates activeLineCode & lastStationId immediately.
+     */
+    fun onManualStationOverride(stationId: String, utcMs: Long, elapsedNs: Long): List<DetectedStationEvent> {
+        val stn = network.stations[stationId] ?: return emptyList()
+        val out = mutableListOf<DetectedStationEvent>()
+
+        if (activeStation != null && activeStation!!.stationId != stationId) {
+            out.addAll(finalizeActiveStation())
+        }
+
+        val prevId = lastStationId
+        val prevLine = activeLineCode
+        val stnLines = network.linesForStation(stationId)
+
+        if (prevId != null && prevId != stationId) {
+            val directOnCur = prevLine?.let { network.getEdge(it, prevId, stationId) }
+            if (directOnCur != null) {
+                inferredDirection = directOnCur.direction
+            } else {
+                val anyEdge = network.findConnectingEdgeAnyLine(prevId, stationId)
+                if (anyEdge != null) {
+                    if (prevLine != null && prevLine != anyEdge.lineCode) {
+                        out.add(buildLineSwitchEvent(prevLine, anyEdge.lineCode, prevId, utcMs, elapsedNs, "manual_station_override"))
+                    }
+                    activeLineCode = anyEdge.lineCode
+                    inferredDirection = anyEdge.direction
+                } else if (stnLines.size == 1 && stnLines.first() != prevLine) {
+                    val newLine = stnLines.first()
+                    if (prevLine != null) {
+                        out.add(buildLineSwitchEvent(prevLine, newLine, stationId, utcMs, elapsedNs, "manual_station_override"))
+                    }
+                    activeLineCode = newLine
+                    inferredDirection = null
+                }
+            }
+        } else if (activeLineCode == null && stnLines.size == 1) {
+            activeLineCode = stnLines.first()
+        } else if (prevLine != null && stnLines.isNotEmpty() && prevLine !in stnLines) {
+            val newLine = stnLines.first()
+            out.add(buildLineSwitchEvent(prevLine, newLine, stationId, utcMs, elapsedNs, "manual_station_override"))
+            activeLineCode = newLine
+            inferredDirection = null
+        }
+
+        lastStationId = stationId
+        out.add(
+            DetectedStationEvent(
+                stationId = stationId,
+                eventType = "manual_station_override",
+                eventUtcMs = utcMs,
+                eventElapsedNs = elapsedNs,
+                timestampUncertaintyS = 0.5,
+                detectionMethod = "user_manual_station_confirm",
+                supportingEvidenceJson = """{"active_line":"${activeLineCode ?: "AUTO"}","station_name":"${stn.stationName}"}""",
+                confidenceLevel = DetectionConfidence.CONFIRMED,
+                confidenceScore = 1.0,
+                gpsAvailable = prevValidFix != null,
+                isManuallyConfirmed = true,
+                algorithmVersion = ALGORITHM_VERSION
+            )
+        )
+        return out
     }
 
     fun processSample(fix: LocationSample): List<DetectedStationEvent> {
@@ -201,7 +317,6 @@ class GpsStationPassageDetector(
                 prevValidFix = fix
                 return emitted
             } else {
-                // Only synthesize exit departure when continuous (not after a GPS blackout) and moving
                 val exitSpd = fix.speedMps
                 if (arrivalEmitted && departureFix == null && !isPostGap && (exitSpd == null || exitSpd >= config.departureSpeedMps)) {
                     departureFix = fix
@@ -210,21 +325,33 @@ class GpsStationPassageDetector(
             }
         }
 
-        // Outside station zone: evaluate candidates
-        val cands = if (lastStationId == null) {
-            network.operationalStationsOnLine(lineCode)
-        } else {
-            val edges = network.outgoingEdges(lineCode, lastStationId!!, inferredDirection)
-            listOfNotNull(network.stations[lastStationId!!]) +
-                edges.mapNotNull { network.stations[it.toStationId] }
+        // Outside station zone: evaluate active line first, then fall back across ALL MRT lines
+        // (supports AUTO line detection and automatic interchange line switching!)
+        val curLine = activeLineCode
+        var bestCand: Pair<MrtStation, Double>? = null
+        if (curLine != null) {
+            val cands = if (lastStationId == null) {
+                network.operationalStationsOnLine(curLine)
+            } else {
+                val edges = network.outgoingEdges(curLine, lastStationId!!, inferredDirection)
+                listOfNotNull(network.stations[lastStationId!!]) +
+                    edges.mapNotNull { network.stations[it.toStationId] }
+            }
+            bestCand = cands
+                .map { it to GeoMath.haversineMeters(fix.latitude, fix.longitude, it.latitude, it.longitude) }
+                .minByOrNull { it.second }
+            if (bestCand == null || bestCand.second > config.proximityRadiusM) {
+                val lineFallback = network.nearestStation(fix.latitude, fix.longitude, curLine)
+                if (lineFallback != null && lineFallback.second <= config.proximityRadiusM) {
+                    bestCand = lineFallback
+                }
+            }
         }
-        var bestCand = cands
-            .map { it to GeoMath.haversineMeters(fix.latitude, fix.longitude, it.latitude, it.longitude) }
-            .minByOrNull { it.second }
+        // Multi-line fallback: AUTO mode or switched lines at an interchange
         if (bestCand == null || bestCand.second > config.proximityRadiusM) {
-            val fallback = network.nearestStation(fix.latitude, fix.longitude, lineCode)
-            if (fallback != null && fallback.second <= config.proximityRadiusM) {
-                bestCand = fallback
+            val anyFallback = network.nearestStationAnyLine(fix.latitude, fix.longitude)
+            if (anyFallback != null && anyFallback.second <= config.proximityRadiusM) {
+                bestCand = anyFallback
             }
         }
 
@@ -259,9 +386,13 @@ class GpsStationPassageDetector(
                 )
             )
         } else {
-            val lineMinDist = network.nearestStation(fix.latitude, fix.longitude, lineCode)?.second ?: Double.POSITIVE_INFINITY
+            val minDist = if (curLine != null) {
+                network.nearestStation(fix.latitude, fix.longitude, curLine)?.second
+            } else {
+                network.nearestStationAnyLine(fix.latitude, fix.longitude)?.second
+            } ?: Double.POSITIVE_INFINITY
             val fixSpdOut = fix.speedMps
-            if (lineMinDist > config.exitHysteresisRadiusM && fixSpdOut != null && fixSpdOut <= config.stationarySpeedMps) {
+            if (minDist > config.exitHysteresisRadiusM && fixSpdOut != null && fixSpdOut <= config.stationarySpeedMps) {
                 if (outStopStartFix == null) outStopStartFix = fix
             } else {
                 val stopEvent = closeUnexpectedStopIfNeeded(fix)
@@ -274,6 +405,27 @@ class GpsStationPassageDetector(
     }
 
     fun flush(): List<DetectedStationEvent> = finalizeActiveStation()
+
+    private fun buildLineSwitchEvent(
+        fromLine: String,
+        toLine: String,
+        viaStationId: String?,
+        utcMs: Long,
+        elapsedNs: Long,
+        method: String
+    ): DetectedStationEvent = DetectedStationEvent(
+        stationId = viaStationId,
+        eventType = "line_switch",
+        eventUtcMs = utcMs,
+        eventElapsedNs = elapsedNs,
+        timestampUncertaintyS = 1.0,
+        detectionMethod = method,
+        supportingEvidenceJson = """{"from_line":"$fromLine","to_line":"$toLine","via_station":"${viaStationId ?: ""}"}""",
+        confidenceLevel = DetectionConfidence.HIGH,
+        confidenceScore = 0.95,
+        gpsAvailable = method != "manual_station_override",
+        algorithmVersion = ALGORITHM_VERSION
+    )
 
     private fun closeUnexpectedStopIfNeeded(currFix: LocationSample): DetectedStationEvent? {
         val start = outStopStartFix ?: return null
@@ -300,20 +452,24 @@ class GpsStationPassageDetector(
         val entry = entryFix ?: return emptyList()
         val out = mutableListOf<DetectedStationEvent>()
 
-        if (lastStationId != null && lastStationId != stn.stationId) {
-            val prevStnId = lastStationId!!
-            val edge = network.getEdge(lineCode, prevStnId, stn.stationId)
-            if (edge != null) {
-                inferredDirection = edge.direction
+        // Resolve active line, direction, automatic interchange switching, and missing stations
+        val prevStnId = lastStationId
+        val curLine = activeLineCode
+        if (prevStnId != null && prevStnId != stn.stationId) {
+            val edgeOnCur = curLine?.let { network.getEdge(it, prevStnId, stn.stationId) }
+            if (edgeOnCur != null) {
+                inferredDirection = edgeOnCur.direction
             } else {
-                val path = network.shortestLinePath(lineCode, prevStnId, stn.stationId, inferredDirection)
-                    ?: network.shortestLinePath(lineCode, prevStnId, stn.stationId, null)
-                if (path != null && path.size > 2) {
-                    val firstEdge = network.getEdge(lineCode, path[0], path[1])
+                val pathOnCur = curLine?.let {
+                    network.shortestLinePath(it, prevStnId, stn.stationId, inferredDirection)
+                        ?: network.shortestLinePath(it, prevStnId, stn.stationId, null)
+                }
+                if (pathOnCur != null && pathOnCur.size > 2) {
+                    val firstEdge = network.getEdge(curLine, pathOnCur[0], pathOnCur[1])
                     if (firstEdge != null && inferredDirection == null) {
                         inferredDirection = firstEdge.direction
                     }
-                    for (skippedId in path.subList(1, path.size - 1)) {
+                    for (skippedId in pathOnCur.subList(1, pathOnCur.size - 1)) {
                         out.add(
                             DetectedStationEvent(
                                 stationId = skippedId,
@@ -331,7 +487,61 @@ class GpsStationPassageDetector(
                             )
                         )
                     }
+                } else {
+                    // Check if transition occurred on ANOTHER line (AUTO discovery or interchange line switch!)
+                    val anyEdge = network.findConnectingEdgeAnyLine(prevStnId, stn.stationId)
+                    val anyPath = if (anyEdge == null) network.findShortestPathAnyLine(prevStnId, stn.stationId) else null
+                    if (anyEdge != null) {
+                        if (curLine != null && curLine != anyEdge.lineCode) {
+                            out.add(buildLineSwitchEvent(curLine, anyEdge.lineCode, prevStnId, entry.utcEpochMs, entry.elapsedRealtimeNs, "gps_interchange_line_switch"))
+                        }
+                        activeLineCode = anyEdge.lineCode
+                        inferredDirection = anyEdge.direction
+                    } else if (anyPath != null) {
+                        val (newLine, path) = anyPath
+                        if (curLine != null && curLine != newLine) {
+                            out.add(buildLineSwitchEvent(curLine, newLine, prevStnId, entry.utcEpochMs, entry.elapsedRealtimeNs, "gps_interchange_line_switch"))
+                        }
+                        activeLineCode = newLine
+                        inferredDirection = network.getEdge(newLine, path[0], path[1])?.direction
+                        if (path.size > 2) {
+                            for (skippedId in path.subList(1, path.size - 1)) {
+                                out.add(
+                                    DetectedStationEvent(
+                                        stationId = skippedId,
+                                        eventType = "missing_station",
+                                        eventUtcMs = entry.utcEpochMs,
+                                        eventElapsedNs = entry.elapsedRealtimeNs,
+                                        timestampUncertaintyS = null,
+                                        detectionMethod = "topology_gap_inference",
+                                        supportingEvidenceJson = """{"from_station":"$prevStnId","to_station":"${stn.stationId}"}""",
+                                        confidenceLevel = DetectionConfidence.MISSING,
+                                        confidenceScore = 0.0,
+                                        gpsAvailable = false,
+                                        algorithmVersion = ALGORITHM_VERSION,
+                                        detectionStatus = "missing"
+                                    )
+                                )
+                            }
+                        }
+                    } else {
+                        // Disjoint line switch (e.g., walked out to a different line's station)
+                        val stnLines = network.linesForStation(stn.stationId)
+                        if (stnLines.size == 1 && stnLines.first() != curLine) {
+                            val newLine = stnLines.first()
+                            if (curLine != null) {
+                                out.add(buildLineSwitchEvent(curLine, newLine, stn.stationId, entry.utcEpochMs, entry.elapsedRealtimeNs, "gps_disjoint_line_switch"))
+                            }
+                            activeLineCode = newLine
+                            inferredDirection = null
+                        }
+                    }
                 }
+            }
+        } else if (activeLineCode == null) {
+            val stnLines = network.linesForStation(stn.stationId)
+            if (stnLines.size == 1) {
+                activeLineCode = stnLines.first()
             }
         }
 

@@ -66,3 +66,15 @@
   1. Check `PowerManager.isPowerSaveMode` in `MrtRecordingActivity`'s screen-off readiness banner and direct the user to `Settings.ACTION_BATTERY_SAVER_SETTINGS` if enabled.
   2. Upgrade Kotlin `ImuStopDetector` and Python `detect_imu_dwells` to `imu_dwell_v2.0.0`: causal trailing 240-second quantile baseline (`p15` quiet floor vs `p75` cruising, `enter = p15 + 0.35 * contrast` clamped `[0.10, 0.23]`, `exit = p15 + 0.52 * contrast`, `min_dwell = 10 s`, `merge_gap = 35 s`).
 - **Consequences:** Validated across all 4 real MRT rides (`Dec 3` EWL: `5/5`, `Dec 5 AM` EWL: `12/12`, `Dec 5 Night` EWL: `16/16` stops across `EW11`–`EW26` with `0` GPS, `Dec 5` TEL tunnel: `4/5`) while remaining 100% causal, streaming, and O(1) per sample on-device.
+
+## ADR-010: GNSS Satellite Diagnostics, Hardware Step Detection, Live/Post-Ride IMU Summaries & Multi-Line Auto-Switching (`v0.4.0`)
+- **Status:** Accepted (2026-12-06)
+- **Context:** Field trials showed two usability and multi-line needs:
+  1. Users could not tell whether missing GPS fixes were due to an underground tunnel (`0/0 sats`) vs a slow offline cold start (`0/19 sats locking`), nor interpret the 5 raw 50 Hz IMU streams directly on the phone.
+  2. Real commutes routinely cross multiple MRT lines via interchanges (e.g., EWL → NSL at Jurong East, EWL → CCL at Buona Vista, CCL → TEL at Caldecott).
+- **Decision:**
+  1. Register AOSP `GnssStatus.Callback` in `GpsLocationCollector` (zero extra GPS radio power) to surface live used/visible satellite counts and average `CN0 (dB-Hz)` on screen and in `system_telemetry.notes`.
+  2. Register AOSP `Sensor.TYPE_STEP_DETECTOR` (`ACTIVITY_RECOGNITION`) in `MotionSensorCollector` (stored as `sensor_type='step_detector'` in `motion_observations`, zero schema break) to separate `WALKING / TRANSFER` from train dwells.
+  3. Compute live and post-ride summaries (`Motion State`, `Ride Roughness RMS`, `Magnetic Traction Load µT`, `Steps`, and a monospace `Per-Segment Run & Dwell Table`) directly from the existing SQLite observations without extra storage.
+  4. Upgrade `GpsStationPassageDetector` and `gps_station_detector.py` to `gps_passage_v1.2.0` supporting `AUTO` multi-line detection, automatic interchange `line_switch` events, and live `onManualStationOverride()` when the user confirms a station mid-ride.
+- **Consequences:** Zero Play Services, zero schema migration needed (`schema_version` stays `1.0.0`), backward-compatible with all existing SQLite recordings.

@@ -40,6 +40,14 @@ class MotionSensorCollector(
     var droppedCount: Int = 0
         private set
 
+    @Volatile
+    var stepCount: Long = 0L
+        private set
+
+    @Volatile
+    var lastStepElapsedNs: Long = 0L
+        private set
+
     fun start() {
         if (started) return
         startElapsedNs = SystemClock.elapsedRealtimeNanos()
@@ -47,6 +55,8 @@ class MotionSensorCollector(
         sampleCount = 0L
         accelCount = 0L
         droppedCount = 0
+        stepCount = 0L
+        lastStepElapsedNs = 0L
         val periodUs = (1_000_000 / targetHz.coerceIn(1, 200))
         val types = listOf(
             Sensor.TYPE_ACCELEROMETER,
@@ -59,6 +69,14 @@ class MotionSensorCollector(
             sensorManager.getDefaultSensor(t)?.let { sensor ->
                 sensorManager.registerListener(this, sensor, periodUs, maxReportLatencyUs)
             }
+        }
+        // Register hardware Step Detector (ultra-low-power sensor hub) when permitted
+        try {
+            sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)?.let { stepSensor ->
+                sensorManager.registerListener(this, stepSensor, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+        } catch (_: SecurityException) {
+            // ACTIVITY_RECOGNITION not granted; continue cleanly with 5-stream IMU
         }
         started = true
     }
@@ -95,27 +113,36 @@ class MotionSensorCollector(
             Sensor.TYPE_GYROSCOPE -> "gyroscope"
             Sensor.TYPE_GRAVITY -> "gravity"
             Sensor.TYPE_MAGNETIC_FIELD -> "magnetometer"
+            Sensor.TYPE_STEP_DETECTOR -> "step_detector"
             else -> return
         }
-        if (event.values.size < 3) return
         val eventElapsedNs = event.timestamp
-        val prevNs = lastAcceptedNs[label]
-        // Enforce targetHz ceiling so 100-200 Hz OEM sensors do not bloat SQLite storage
-        if (prevNs != null && (eventElapsedNs - prevNs) < (minIntervalNs * 9L / 10L)) {
-            return
+        if (label != "step_detector") {
+            if (event.values.size < 3) return
+            val prevNs = lastAcceptedNs[label]
+            // Enforce targetHz ceiling so 100-200 Hz OEM sensors do not bloat SQLite storage
+            if (prevNs != null && (eventElapsedNs - prevNs) < (minIntervalNs * 9L / 10L)) {
+                return
+            }
+            lastAcceptedNs[label] = eventElapsedNs
+        } else {
+            stepCount++
+            lastStepElapsedNs = eventElapsedNs
         }
-        lastAcceptedNs[label] = eventElapsedNs
 
         val nowElapsedNs = SystemClock.elapsedRealtimeNanos()
         val nowUtcMs = System.currentTimeMillis()
         val deltaMs = (eventElapsedNs - nowElapsedNs) / 1_000_000L
+        val sx = if (event.values.isNotEmpty()) event.values[0] else 1f
+        val sy = if (event.values.size > 1) event.values[1] else 0f
+        val sz = if (event.values.size > 2) event.values[2] else 0f
         val sample = MotionSample(
             sensorType = label,
             utcEpochMs = nowUtcMs + deltaMs,
             elapsedRealtimeNs = eventElapsedNs,
-            x = event.values[0],
-            y = event.values[1],
-            z = event.values[2],
+            x = sx,
+            y = sy,
+            z = sz,
             accuracyStatus = event.accuracy
         )
         if (buffer.size > 10_000) {
@@ -125,7 +152,7 @@ class MotionSensorCollector(
         buffer.add(sample)
         sampleCount++
         if (label == "accelerometer") accelCount++
-        if (buffer.size >= 100) {
+        if (label == "step_detector" || buffer.size >= 100) {
             flush()
         }
     }

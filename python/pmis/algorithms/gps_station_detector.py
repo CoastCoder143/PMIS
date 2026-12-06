@@ -12,7 +12,7 @@ from typing import Any
 
 from pmis.mrt.network import MrtEdge, MrtNetwork, MrtStation, cpa_passage_fraction, haversine_m
 
-ALGORITHM_VERSION = "gps_passage_v1.1.0"
+ALGORITHM_VERSION = "gps_passage_v1.2.0"
 
 
 @dataclass(frozen=True)
@@ -68,11 +68,16 @@ def detect_stations_gps(
     boarding_station_id: str | None = None,
     config: GpsDetectorConfig | None = None,
 ) -> dict[str, Any]:
-    """Detect station proximity, CPA passage, arrival, departure, and unexpected stops."""
+    """Detect station proximity, CPA passage, arrival, departure, multi-line auto-switch, and unexpected stops."""
     cfg = config or GpsDetectorConfig()
-    line_stations = network.operational_stations_on_line(line_code)
-    if not line_stations:
-        raise ValueError(f"Unknown or empty operational MRT line: {line_code}")
+    is_auto_line = (line_code or "").upper() == "AUTO"
+    active_line_code: str | None = None if is_auto_line else line_code
+    if not is_auto_line:
+        line_stations = network.operational_stations_on_line(line_code)
+        if not line_stations:
+            raise ValueError(f"Unknown or empty operational MRT line: {line_code}")
+    else:
+        line_stations = [s for s in network.stations.values() if s.operational_status == "operational"]
 
     events: list[dict[str, Any]] = []
     valid_fixes: list[dict[str, Any]] = []
@@ -144,12 +149,19 @@ def detect_stations_gps(
     # Unexpected stop tracking (when outside all station zones)
     out_stop_start_fix: dict[str, Any] | None = None
 
+    def _station_lines(sid: str) -> list[str]:
+        seen: list[str] = []
+        for lc, stns in ((k, network.operational_stations_on_line(k)) for k in network.lines):
+            if any(s.station_id == sid for s in stns):
+                seen.append(lc)
+        return seen
+
     def _candidate_stations() -> list[MrtStation]:
+        if active_line_code is None:
+            return [s for s in network.stations.values() if s.operational_status == "operational"]
         if last_station_id is None:
-            return line_stations
-        # Include current station + adjacent edges in inferred direction (or both if unknown),
-        # plus fallback to full line only if nothing nearby (to handle GPS gaps / missed stations)
-        edges = network.outgoing_edges(line_code, last_station_id, direction=inferred_direction)
+            return network.operational_stations_on_line(active_line_code)
+        edges = network.outgoing_edges(active_line_code, last_station_id, direction=inferred_direction)
         cands = [network.stations[last_station_id]] + [network.stations[e.to_station_id] for e in edges]
         return cands
 
@@ -157,20 +169,57 @@ def detect_stations_gps(
         nonlocal active_stn, entry_fix, best_dist_m, best_cpa_utc, best_cpa_ns
         nonlocal best_cpa_uncertainty_s, best_cpa_acc, best_cpa_obs_ids
         nonlocal stationary_start_fix, arrival_emitted, departure_fix, zone_fixes
-        nonlocal last_station_id, inferred_direction
+        nonlocal last_station_id, inferred_direction, active_line_code
 
         if active_stn is None or entry_fix is None:
             return
 
-        # Infer or validate direction from graph transition when advancing from previous station
+        # Infer or switch active line & direction from graph transition
         if last_station_id and last_station_id != active_stn.station_id:
-            edge: MrtEdge | None = network.get_edge(line_code, last_station_id, active_stn.station_id)
+            edge: MrtEdge | None = (
+                network.get_edge(active_line_code, last_station_id, active_stn.station_id)
+                if active_line_code
+                else None
+            )
             if edge is not None:
-                if inferred_direction is None:
-                    inferred_direction = edge.direction
-                elif inferred_direction != edge.direction:
-                    # Sequential evidence contradicts initial direction hint -> override & record
-                    inferred_direction = edge.direction
+                inferred_direction = edge.direction
+            else:
+                path_cur = (
+                    network.shortest_line_path(active_line_code, last_station_id, active_stn.station_id, direction=inferred_direction)
+                    or network.shortest_line_path(active_line_code, last_station_id, active_stn.station_id, direction=None)
+                    if active_line_code
+                    else None
+                )
+                if not path_cur:
+                    # Check other lines for AUTO detection or interchange line switch
+                    for lc in network.lines:
+                        e_other = network.get_edge(lc, last_station_id, active_stn.station_id)
+                        if e_other is not None:
+                            if active_line_code and active_line_code != lc:
+                                events.append({
+                                    "station_id": last_station_id,
+                                    "event_type": "line_switch",
+                                    "event_utc_ms": int(entry_fix["utc_epoch_ms"]),
+                                    "event_elapsed_ns": int(entry_fix["elapsed_realtime_ns"]),
+                                    "timestamp_uncertainty_s": 1.0,
+                                    "detection_method": "gps_interchange_line_switch",
+                                    "supporting_evidence": {
+                                        "from_line": active_line_code,
+                                        "to_line": lc,
+                                        "via_station": last_station_id,
+                                    },
+                                    "confidence_level": "high",
+                                    "confidence_score": 0.95,
+                                    "gps_available": True,
+                                    "source_observation_ids": [],
+                                })
+                            active_line_code = lc
+                            inferred_direction = e_other.direction
+                            break
+        elif active_line_code is None:
+            s_lines = _station_lines(active_stn.station_id)
+            if len(s_lines) == 1:
+                active_line_code = s_lines[0]
 
         has_stop = arrival_emitted
         conf_level, conf_score = _confidence_from_fix(best_cpa_acc, best_dist_m, has_stop)
@@ -247,8 +296,8 @@ def detect_stations_gps(
             )
 
         # Check for skipped intermediate stations between last_station_id and active_stn
-        if last_station_id and last_station_id != active_stn.station_id:
-            path = network.shortest_line_path(line_code, last_station_id, active_stn.station_id, direction=inferred_direction)
+        if active_line_code and last_station_id and last_station_id != active_stn.station_id:
+            path = network.shortest_line_path(active_line_code, last_station_id, active_stn.station_id, direction=inferred_direction)
             if path and len(path) > 2:
                 for skipped_sid in path[1:-1]:
                     events.append(
@@ -370,10 +419,18 @@ def detect_stations_gps(
             key=lambda x: x[1],
         )
         if cand_dist > cfg.proximity_radius_m:
-            # Fallback search on entire line (handles wrong initial direction hint or skipped stations)
-            all_nearest = network.nearest_stations(lat, lon, line_code=line_code, limit=1)
+            # Fallback search on active line, then across ALL lines (supports AUTO & interchange switches)
+            all_nearest = (
+                network.nearest_stations(lat, lon, line_code=active_line_code, limit=1)
+                if active_line_code
+                else network.nearest_stations(lat, lon, line_code=None, limit=1)
+            )
             if all_nearest and all_nearest[0][1] <= cfg.proximity_radius_m:
                 nearest_cand, cand_dist = all_nearest[0]
+            elif active_line_code:
+                any_nearest = network.nearest_stations(lat, lon, line_code=None, limit=1)
+                if any_nearest and any_nearest[0][1] <= cfg.proximity_radius_m:
+                    nearest_cand, cand_dist = any_nearest[0]
 
         if cand_dist <= cfg.proximity_radius_m and nearest_cand.station_id != last_station_id:
             # Close any pending unexpected stop outside station
@@ -450,6 +507,7 @@ def detect_stations_gps(
     events.sort(key=lambda e: int(e["event_elapsed_ns"]))
     return {
         "algorithm_version": ALGORITHM_VERSION,
+        "active_line_code": active_line_code,
         "inferred_direction": inferred_direction,
         "events": events,
         "valid_fix_count": len(valid_fixes),

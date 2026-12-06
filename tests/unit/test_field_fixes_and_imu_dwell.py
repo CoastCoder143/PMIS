@@ -201,6 +201,64 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         self.assertEqual(res["algorithm_version"], "imu_dwell_v2.0.0")
         self.assertEqual(len(res["dwells"]), 4)
 
+    def test_auto_line_detection_and_interchange_switch(self) -> None:
+        ew23 = self.net.stations["EW23"]
+        ew24 = self.net.stations["EW24"]
+        ns2 = self.net.stations["NS2"]
+        locs = []
+        t_ns = 1_000_000_000
+        utc = 1_796_500_000_000
+        obs_id = 1
+
+        def add_dwell(lat: float, lon: float) -> None:
+            nonlocal t_ns, utc, obs_id
+            for _ in range(10):
+                locs.append({
+                    "obs_id": obs_id,
+                    "utc_epoch_ms": utc,
+                    "elapsed_realtime_ns": t_ns,
+                    "fix_age_s": 0.1,
+                    "latitude": lat,
+                    "longitude": lon,
+                    "accuracy_m": 3.0,
+                    "speed_mps": 0.0,
+                    "provider": "gps",
+                    "is_fresh": True,
+                    "is_gnss_available": True,
+                })
+                obs_id += 1
+                t_ns += 1_000_000_000
+                utc += 1000
+            t_ns += 2_000_000_000
+            utc += 2000
+            locs.append({
+                "obs_id": obs_id,
+                "utc_epoch_ms": utc,
+                "elapsed_realtime_ns": t_ns,
+                "fix_age_s": 0.1,
+                "latitude": lat + 0.004,
+                "longitude": lon + 0.004,
+                "accuracy_m": 3.0,
+                "speed_mps": 12.0,
+                "provider": "gps",
+                "is_fresh": True,
+                "is_gnss_available": True,
+            })
+            obs_id += 1
+            t_ns += 2_000_000_000
+            utc += 2000
+
+        add_dwell(ew23.latitude, ew23.longitude)
+        add_dwell(ew24.latitude, ew24.longitude)
+        add_dwell(ns2.latitude, ns2.longitude)
+
+        res = detect_stations_gps(self.net, "AUTO", locs)
+        self.assertEqual(res["active_line_code"], "NSL")
+        switches = [e for e in res["events"] if e["event_type"] == "line_switch"]
+        self.assertEqual(len(switches), 1)
+        self.assertEqual(switches[0]["supporting_evidence"]["from_line"], "EWL")
+        self.assertEqual(switches[0]["supporting_evidence"]["to_line"], "NSL")
+
 
 if __name__ == "__main__":
     unittest.main()

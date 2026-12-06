@@ -66,6 +66,7 @@ class MrtRecordingService : Service() {
     private var lastAccuracyM: Double? = null
     private var lastSpeedMps: Double? = null
     private var lastBatteryPct: Float? = null
+    private var lastGnssStatus: GnssStatusSnapshot = GnssStatusSnapshot()
     private val handler = Handler(Looper.getMainLooper())
 
     private val uiTicker = object : Runnable {
@@ -83,6 +84,12 @@ class MrtRecordingService : Service() {
             val jid = currentJourneyId ?: return
             val snap = SystemTelemetryCollector.capture(this@MrtRecordingService)
             lastBatteryPct = snap.batteryPct
+            val live = imuStopDetector?.liveSummary
+            val gnss = lastGnssStatus
+            val telNotes = "sats=${gnss.satellitesUsed}/${gnss.satellitesVisible} cn0=${"%.1f".format(gnss.avgCn0DbHz)} " +
+                "state=${live?.motionState ?: "-"} rough=${"%.3f".format(live?.roughnessRmsMps2 ?: 0.0)} " +
+                "mag=${"%.1f".format(live?.magFieldUt ?: 0.0)}uT steps=${motionCollector?.stepCount ?: 0L} " +
+                "line=${detector?.activeLineCode ?: "AUTO"}"
             db.insertTelemetry(
                 journeyId = jid,
                 utcMs = System.currentTimeMillis(),
@@ -92,7 +99,8 @@ class MrtRecordingService : Service() {
                 availMemMb = snap.availMemMb,
                 availStorageMb = snap.availStorageMb,
                 droppedSamples = motionCollector?.droppedCount ?: 0,
-                lifecycleEvent = "periodic_telemetry"
+                lifecycleEvent = "periodic_telemetry",
+                notes = telNotes
             )
             handler.postDelayed(this, 10_000L)
         }
@@ -108,7 +116,7 @@ class MrtRecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                val line = intent.getStringExtra(EXTRA_LINE_CODE) ?: "EWL"
+                val line = intent.getStringExtra(EXTRA_LINE_CODE) ?: "AUTO"
                 val dir = intent.getStringExtra(EXTRA_DIRECTION)
                 val board = intent.getStringExtra(EXTRA_BOARDING_ID)
                 val mode = intent.getStringExtra(EXTRA_MODE) ?: "automatic"
@@ -120,14 +128,24 @@ class MrtRecordingService : Service() {
                 val jid = currentJourneyId
                 val stn = intent.getStringExtra(EXTRA_STATION_ID)
                 if (jid != null) {
+                    val nowUtc = System.currentTimeMillis()
+                    val nowElapsed = SystemClock.elapsedRealtimeNanos()
                     db.recordManualConfirmation(
                         journeyId = jid,
                         stationId = stn,
                         eventType = "manual_station_mark",
-                        utcMs = System.currentTimeMillis(),
-                        elapsedNs = SystemClock.elapsedRealtimeNanos(),
-                        notes = "User calibration button"
+                        utcMs = nowUtc,
+                        elapsedNs = nowElapsed,
+                        notes = "User calibration / station override"
                     )
+                    if (!stn.isNullOrBlank()) {
+                        val overrideEvents = detector?.onManualStationOverride(stn, nowUtc, nowElapsed).orEmpty()
+                        if (overrideEvents.isNotEmpty()) {
+                            db.insertEvents(jid, overrideEvents)
+                            recordedStationsCount += overrideEvents.count { it.eventType == "manual_station_override" }
+                        }
+                    }
+                    broadcastStatus()
                 }
             }
         }
@@ -161,6 +179,7 @@ class MrtRecordingService : Service() {
         lastLon = null
         lastAccuracyM = null
         lastSpeedMps = null
+        lastGnssStatus = GnssStatusSnapshot()
         lastBatteryPct = SystemTelemetryCollector.capture(this).batteryPct
 
         val notif = buildNotification("Starting $lineCode recording...", lastBatteryPct)
@@ -179,7 +198,10 @@ class MrtRecordingService : Service() {
         detector = GpsStationPassageDetector(net, lineCode, direction, boardingId)
         imuStopDetector = ImuStopDetector()
 
-        gpsCollector = GpsLocationCollector(this) { fix ->
+        gpsCollector = GpsLocationCollector(
+            context = this,
+            onGnssStatus = { snap -> lastGnssStatus = snap }
+        ) { fix ->
             gpsFixCount++
             gpsAvailable = fix.isGnssAvailable && fix.isFresh
             lastLat = fix.latitude
@@ -275,31 +297,47 @@ class MrtRecordingService : Service() {
 
     private fun updateNotification(batteryPct: Float?) {
         val elapsedS = ((SystemClock.elapsedRealtimeNanos() - startElapsedNs) / 1_000_000_000L).coerceAtLeast(0L)
-        val stn = detector?.latestStationName ?: if (gpsAvailable) "GPS OK" else "Scanning GPS"
-        val imu = motionCollector?.sampleCount ?: 0L
+        val lineStr = detector?.activeLineCode ?: "AUTO"
+        val stn = detector?.latestStationName ?: if (gpsAvailable) "GPS OK" else "${lastGnssStatus.satellitesUsed}/${lastGnssStatus.satellitesVisible} sats"
+        val state = imuStopDetector?.liveSummary?.motionState ?: "RUN"
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID, buildNotification("$stn | ${elapsedS}s | $gpsFixCount GPS | $imu IMU", batteryPct))
+        nm.notify(NOTIF_ID, buildNotification("[$lineStr] $stn | $state | ${elapsedS}s | $gpsFixCount GPS", batteryPct))
     }
 
     private fun broadcastStatus() {
         val elapsedS = if (isRecording) ((SystemClock.elapsedRealtimeNanos() - startElapsedNs) / 1_000_000_000L).coerceAtLeast(0L) else 0L
+        val live = imuStopDetector?.liveSummary
+        val gnss = lastGnssStatus
         sendBroadcast(Intent(ACTION_STATUS_BROADCAST).apply {
             setPackage(packageName)
             putExtra("is_recording", isRecording)
             putExtra("journey_id", currentJourneyId)
             putExtra("elapsed_s", elapsedS)
+            putExtra("active_line", detector?.activeLineCode ?: "AUTO")
             putExtra("latest_station", detector?.latestStationName ?: "-")
             putExtra("next_station", detector?.nextExpectedStationName() ?: "-")
             putExtra("gps_available", gpsAvailable)
             putExtra("gps_fix_count", gpsFixCount)
+            putExtra("gnss_sats_visible", gnss.satellitesVisible)
+            putExtra("gnss_sats_used", gnss.satellitesUsed)
+            putExtra("gnss_avg_cn0", gnss.avgCn0DbHz)
             lastLat?.let { putExtra("last_lat", it) }
             lastLon?.let { putExtra("last_lon", it) }
             lastAccuracyM?.let { putExtra("last_accuracy_m", it) }
             lastSpeedMps?.let { putExtra("last_speed_mps", it) }
             putExtra("sample_count", motionCollector?.sampleCount ?: 0L)
             putExtra("accel_hz", motionCollector?.achievedAccelHz() ?: 0.0)
+            putExtra("step_count", motionCollector?.stepCount ?: 0L)
             putExtra("recorded_stations", recordedStationsCount)
             putExtra("imu_stops", imuStopDetector?.detectedStopCount ?: 0)
+            if (live != null) {
+                putExtra("motion_state", live.motionState)
+                putExtra("roughness_rms", live.roughnessRmsMps2)
+                putExtra("roughness_label", live.roughnessLabel)
+                putExtra("mag_ut", live.magFieldUt)
+                putExtra("mag_std_ut", live.magStdUt)
+                putExtra("mag_traction_label", live.magTractionLabel)
+            }
             lastBatteryPct?.let { putExtra("battery_pct", it) }
         })
     }

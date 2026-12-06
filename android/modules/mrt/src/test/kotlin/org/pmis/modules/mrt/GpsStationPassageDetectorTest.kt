@@ -194,4 +194,94 @@ class GpsStationPassageDetectorTest {
 
         assertEquals(4, imu.detectedStopCount)
     }
+
+    @Test
+    fun autoDetectsLineSwitchesAtInterchangeAndSupportsManualOverride() {
+        val ewl = MrtLine("EWL", "East West Line", "SMRT Trains", false, true, "operational")
+        val nsl = MrtLine("NSL", "North South Line", "SMRT Trains", false, false, "operational")
+        val tel = MrtLine("TEL", "Thomson-East Coast Line", "SMRT Trains", false, false, "operational")
+        val ew23 = MrtStation("EW23", "Clementi", "EW23", 1.31512, 103.76524, "above_ground", "operational", false)
+        val ew24 = MrtStation("EW24", "Jurong East", "EW24/NS1", 1.33315, 103.74229, "above_ground", "operational", true)
+        val ns2 = MrtStation("NS2", "Bukit Batok", "NS2", 1.34903, 103.74957, "above_ground", "operational", false)
+        val te5 = MrtStation("TE5", "Lentor", "TE5", 1.38550, 103.83570, "underground", "operational", false)
+        val edges = listOf(
+            MrtEdge("EWL", "mainline", "forward", "EW23", "EW24", 3240.0, 308.0),
+            MrtEdge("NSL", "mainline", "forward", "EW24", "NS2", 1950.0, 25.0)
+        )
+        val memberships = listOf(
+            MrtMembership("EW23", "EWL", "EW23", 23, "mainline"),
+            MrtMembership("EW24", "EWL", "EW24", 24, "mainline"),
+            MrtMembership("EW24", "NSL", "NS1", 1, "mainline"),
+            MrtMembership("NS2", "NSL", "NS2", 2, "mainline"),
+            MrtMembership("TE5", "TEL", "TE5", 5, "mainline")
+        )
+        val net = MrtNetworkGraph(
+            mapOf("EWL" to ewl, "NSL" to nsl, "TEL" to tel),
+            mapOf("EW23" to ew23, "EW24" to ew24, "NS2" to ns2, "TE5" to te5),
+            edges,
+            memberships
+        )
+        val detector = GpsStationPassageDetector(net, initialLineCode = "AUTO")
+        val events = mutableListOf<DetectedStationEvent>()
+        var tNs = 1_000_000_000L
+        var utc = 1_796_500_000_000L
+
+        fun dwellAt(lat: Double, lon: Double) {
+            repeat(10) {
+                events += detector.processSample(
+                    LocationSample(0L, utc, tNs, tNs, 0.1, lat, lon, 15.0, 3.0, 4.0, 0.0, 0.2, 0.0, 5.0, "gps", true, true)
+                )
+                tNs += 1_000_000_000L
+                utc += 1000L
+            }
+            // Move away > 200m so station finalizes
+            tNs += 2_000_000_000L
+            utc += 2000L
+            events += detector.processSample(
+                LocationSample(0L, utc, tNs, tNs, 0.1, lat + 0.004, lon + 0.004, 15.0, 3.0, 4.0, 12.0, 0.3, 45.0, 5.0, "gps", true, true)
+            )
+            tNs += 2_000_000_000L
+            utc += 2000L
+        }
+
+        // Start in AUTO -> EW23 locks EWL -> EW24 interchange -> NS2 auto-switches to NSL!
+        dwellAt(ew23.latitude, ew23.longitude)
+        assertEquals("EWL", detector.activeLineCode)
+        dwellAt(ew24.latitude, ew24.longitude)
+        assertEquals("EWL", detector.activeLineCode)
+        dwellAt(ns2.latitude, ns2.longitude)
+        assertEquals("NSL", detector.activeLineCode)
+        assertTrue(events.any { it.eventType == "line_switch" && it.supportingEvidenceJson.contains("\"to_line\":\"NSL\"") })
+
+        // Manual override to underground TE5 switches activeLineCode -> TEL immediately
+        val overrideEvs = detector.onManualStationOverride("TE5", utc, tNs)
+        assertEquals("TEL", detector.activeLineCode)
+        assertEquals("Lentor", detector.latestStationName)
+        assertTrue(overrideEvs.any { it.eventType == "manual_station_override" && it.stationId == "TE5" })
+        assertTrue(overrideEvs.any { it.eventType == "line_switch" && it.supportingEvidenceJson.contains("\"to_line\":\"TEL\"") })
+    }
+
+    @Test
+    fun liveImuSummaryDetectsWalkingStepsAndMagneticTractionSurge() {
+        val imu = ImuStopDetector()
+        var tNs = 1_000_000_000L
+        var utc = 1_796_500_000_000L
+        val batch = mutableListOf<MotionSample>()
+        // 3 seconds of smooth train + magnetic traction surge + 3 hardware steps
+        repeat(3 * 50) { i ->
+            batch += MotionSample("linear_acceleration", utc, tNs, 0.15f, 0.05f, 0.02f, 3)
+            val magVal = if (i % 2 == 0) 90f else 130f // high std -> Traction Surge
+            batch += MotionSample("magnetometer", utc, tNs, magVal, 0f, 0f, 3)
+            if (i == 20 || i == 60 || i == 100) {
+                batch += MotionSample("step_detector", utc, tNs, 1f, 0f, 0f, 3)
+            }
+            tNs += 20_000_000L
+            utc += 20L
+        }
+        imu.processBatch(batch)
+        val summary = imu.liveSummary
+        assertEquals("WALKING / TRANSFER", summary.motionState)
+        assertEquals(3L, summary.stepCount)
+        assertEquals("Traction Surge", summary.magTractionLabel)
+    }
 }

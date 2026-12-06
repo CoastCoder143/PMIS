@@ -1,5 +1,12 @@
 # Changelog (CHANGELOG.md)
 
+## [0.4.0] - 2026-12-06
+### Added
+- **Raw Satellite Status (`GnssStatus.Callback`)** in `GpsLocationCollector` & `MrtRecordingService`: live used/visible satellite counts and `CN0 (dB-Hz)` readout (`tunnel / no sky` vs `locking` vs `OK`), logged in `system_telemetry.notes` at zero extra radio power.
+- **Hardware Step Detector (`Sensor.TYPE_STEP_DETECTOR`)** in `MotionSensorCollector` (`ACTIVITY_RECOGNITION`): logs discrete step events to `motion_observations`, classifies live `WALKING / TRANSFER` state, and prevents walking transfers from triggering false train dwells.
+- **Live & Post-Ride Human-Readable IMU Summary:** live `Motion State` (`STOPPED`, `CRUISING`, `ACCEL / BRAKE`, `WALKING / TRANSFER`, `HANDLING`), `Ride Roughness` RMS (`Smooth`/`Moderate`/`Rough`), and `Magnetic Traction Load` (`µT` + `σ` traction surge) in `MrtRecordingActivity`; journey selector + IMU summary + monospace **Per-Segment Run & Dwell Table** (GPS & IMU backup) in `JourneyReviewActivity`.
+- **Multi-Line Auto-Detect & Interchange Switching (`gps_passage_v1.2.0`)** in both Kotlin and Python: default `AUTO (Multi-Line)` mode, automatic `line_switch` detection across interchanges, and live `onManualStationOverride()` when confirming a station mid-ride.
+
 ## [0.3.0] - 2026-12-06
 ### Added
 - `PowerManager.isPowerSaveMode` check in `MrtRecordingActivity` screen-off GPS readiness banner with one-tap redirect to Battery Saver settings (since Power Saving Mode forces `GPS_DISABLED_WHEN_SCREEN_OFF` even when battery-whitelisted).

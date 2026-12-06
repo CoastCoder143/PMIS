@@ -3,6 +3,7 @@ package org.pmis.modules.mrt
 import org.pmis.core.DetectedStationEvent
 import org.pmis.core.DetectionConfidence
 import org.pmis.core.MotionSample
+import java.util.ArrayDeque
 import java.util.Locale
 import kotlin.math.sqrt
 
@@ -25,24 +26,26 @@ data class ImuDwellConfig(
     val lpfGravityAlpha: Double = 0.92
 )
 
+data class LiveImuSummary(
+    val motionState: String = "INITIALIZING",
+    val roughnessRmsMps2: Double = 0.0,
+    val roughnessLabel: String = "Smooth",
+    val magFieldUt: Double = 0.0,
+    val magStdUt: Double = 0.0,
+    val magTractionLabel: String = "Idle",
+    val stepCount: Long = 0L
+)
+
 /**
- * Adaptive field-calibrated streaming 50 Hz IMU stop/dwell detector for MRT journeys.
+ * Adaptive field-calibrated streaming 50 Hz IMU stop/dwell detector + live multi-stream interpreter.
  *
  * Algorithm ID: imu_dwell_v2.0.0
- * Calibrated across 4 real SM-A326B MRT field rides (Dec 3 pocket EWL, Dec 5 AM EWL,
- * Dec 5 TEL underground tunnel, and Dec 5 41-min night EWL across 16 stops):
- *   - Aggregates rotation-invariant |linear_acceleration| into 1-second buckets
- *     using monotonic elapsedRealtimeNs (falling back to LPF gravity-subtracted
- *     accelerometer if linear_acceleration is absent).
- *   - Smooths with a centered 5-second moving median to suppress single-second rail jolts.
- *   - Adapts enter/exit thresholds continuously from a trailing 240-second quantile window
- *     (p15 quiet floor vs p75 cruising motion) so both noisy pocket rides and smooth seated
- *     underground rides separate individual station stops cleanly without giant merged blobs.
- *   - Merges sub-dwells separated by < 35 s so brief phone-handling bursts inside a stop do
- *     not split a single station dwell into two.
+ * - Stop/dwell detection uses causal 240 s trailing p15-p75 adaptive hysteresis on 1 s bucketed
+ *   5 s moving-median |linear_acceleration| (plus step_detector walking suppression).
+ * - Live multi-stream summary combines linear_acceleration (roughness RMS), gyroscope (handling),
+ *   magnetometer (traction motor magnetic load), and hardware step_detector (walking/transfer).
  *
  * Note: confidenceScore (0.70) is an uncalibrated heuristic score, not a calibrated probability.
- * Emits stationId = null to avoid fabricating station IDs without GPS or HMM sequence alignment.
  */
 class ImuStopDetector(
     private val config: ImuDwellConfig = ImuDwellConfig()
@@ -50,6 +53,8 @@ class ImuStopDetector(
     companion object {
         const val ALGORITHM_VERSION = "imu_dwell_v2.0.0"
         const val DETECTION_METHOD = "imu_adaptive_linear_accel_hysteresis"
+        private const val WALKING_WINDOW_NS = 5_000_000_000L
+        private const val WALKING_MIN_STEPS = 2
     }
 
     private data class SecBucket(
@@ -58,7 +63,8 @@ class ImuStopDetector(
         val startElapsedNs: Long,
         val endUtcMs: Long,
         val endElapsedNs: Long,
-        val meanMag: Double
+        val meanMag: Double,
+        val stdMag: Double
     )
 
     private data class DwellWindow(
@@ -81,14 +87,33 @@ class ImuStopDetector(
     private var gy = 0.0
     private var gz = 0.0
 
-    // Current open 1-second accumulator
+    // Current open 1-second linear_acceleration accumulator
     private var curSecIdx: Long? = null
     private var curStartUtcMs = 0L
     private var curStartElapsedNs = 0L
     private var curEndUtcMs = 0L
     private var curEndElapsedNs = 0L
     private var curMagSum = 0.0
+    private var curMagSqSum = 0.0
     private var curCount = 0
+
+    // Live 1-second gyroscope & magnetometer accumulators
+    private var gyroSecIdx: Long? = null
+    private var gyroMagSum = 0.0
+    private var gyroCount = 0
+    private var lastGyroMeanRadS = 0.0
+
+    private var magSecIdx: Long? = null
+    private var magSum = 0.0
+    private var magSqSum = 0.0
+    private var magCount = 0
+    private var lastMagMeanUt = 0.0
+    private var lastMagStdUt = 0.0
+
+    // Hardware step_detector tracking (for walking / interchange transfer detection)
+    private val recentStepTimestampsNs = ArrayDeque<Long>()
+    private var totalSteps = 0L
+    private var latestElapsedNs = 0L
 
     // Completed 1-second buckets and smoothed series for causal rolling baseline
     private val buckets = ArrayList<SecBucket>()
@@ -100,7 +125,16 @@ class ImuStopDetector(
     private var dwellStartIdx = 0
     private var pendingStop: DwellWindow? = null
 
+    private var lastEnterTh = config.warmupEnterMps2
+    private var lastExitTh = config.warmupExitMps2
+    private var lastRoughnessRms = 0.0
+
+    @Volatile
     var detectedStopCount: Int = 0
+        private set
+
+    @Volatile
+    var liveSummary: LiveImuSummary = LiveImuSummary()
         private set
 
     val isCurrentlyStationary: Boolean
@@ -110,25 +144,39 @@ class ImuStopDetector(
         if (samples.isEmpty()) return emptyList()
         val emitted = mutableListOf<DetectedStationEvent>()
         for (sample in samples) {
-            if (sample.sensorType == "linear_acceleration") {
-                hasSeenLinearAccel = true
-                emitted.addAll(ingestVector(sample, sample.x.toDouble(), sample.y.toDouble(), sample.z.toDouble()))
-            } else if (!hasSeenLinearAccel && sample.sensorType == "accelerometer") {
-                val ax = sample.x.toDouble()
-                val ay = sample.y.toDouble()
-                val az = sample.z.toDouble()
-                if (!gravInit) {
-                    gx = ax
-                    gy = ay
-                    gz = az
-                    gravInit = true
-                } else {
-                    val a = config.lpfGravityAlpha
-                    gx = a * gx + (1.0 - a) * ax
-                    gy = a * gy + (1.0 - a) * ay
-                    gz = a * gz + (1.0 - a) * az
+            if (sample.elapsedRealtimeNs > latestElapsedNs) {
+                latestElapsedNs = sample.elapsedRealtimeNs
+            }
+            when (sample.sensorType) {
+                "step_detector" -> {
+                    totalSteps++
+                    recentStepTimestampsNs.addLast(sample.elapsedRealtimeNs)
+                    pruneOldSteps(sample.elapsedRealtimeNs)
+                    refreshLiveSummary(lastMeanMag = buckets.lastOrNull()?.meanMag ?: 0.0)
                 }
-                emitted.addAll(ingestVector(sample, ax - gx, ay - gy, az - gz))
+                "gyroscope" -> ingestGyro(sample)
+                "magnetometer" -> ingestMag(sample)
+                "linear_acceleration" -> {
+                    hasSeenLinearAccel = true
+                    emitted.addAll(ingestVector(sample, sample.x.toDouble(), sample.y.toDouble(), sample.z.toDouble()))
+                }
+                "accelerometer" -> if (!hasSeenLinearAccel) {
+                    val ax = sample.x.toDouble()
+                    val ay = sample.y.toDouble()
+                    val az = sample.z.toDouble()
+                    if (!gravInit) {
+                        gx = ax
+                        gy = ay
+                        gz = az
+                        gravInit = true
+                    } else {
+                        val a = config.lpfGravityAlpha
+                        gx = a * gx + (1.0 - a) * ax
+                        gy = a * gy + (1.0 - a) * ay
+                        gz = a * gz + (1.0 - a) * az
+                    }
+                    emitted.addAll(ingestVector(sample, ax - gx, ay - gy, az - gz))
+                }
             }
         }
         return emitted
@@ -152,6 +200,75 @@ class ImuStopDetector(
         return emitted
     }
 
+    private fun pruneOldSteps(nowNs: Long) {
+        while (recentStepTimestampsNs.isNotEmpty() && nowNs - recentStepTimestampsNs.peekFirst() > WALKING_WINDOW_NS) {
+            recentStepTimestampsNs.removeFirst()
+        }
+    }
+
+    private fun isWalkingAt(nowNs: Long): Boolean {
+        pruneOldSteps(nowNs)
+        return recentStepTimestampsNs.size >= WALKING_MIN_STEPS
+    }
+
+    private fun ingestGyro(sample: MotionSample) {
+        val origin = originElapsedNs ?: sample.elapsedRealtimeNs.also { originElapsedNs = it }
+        if (sample.elapsedRealtimeNs < origin) return
+        val secIdx = (sample.elapsedRealtimeNs - origin) / 1_000_000_000L
+        val mag = sqrt(
+            sample.x.toDouble() * sample.x.toDouble() +
+                sample.y.toDouble() * sample.y.toDouble() +
+                sample.z.toDouble() * sample.z.toDouble()
+        )
+        val open = gyroSecIdx
+        if (open == null) {
+            gyroSecIdx = secIdx
+            gyroMagSum = mag
+            gyroCount = 1
+        } else if (secIdx == open) {
+            gyroMagSum += mag
+            gyroCount++
+        } else if (secIdx > open) {
+            if (gyroCount > 0) lastGyroMeanRadS = gyroMagSum / gyroCount
+            gyroSecIdx = secIdx
+            gyroMagSum = mag
+            gyroCount = 1
+        }
+    }
+
+    private fun ingestMag(sample: MotionSample) {
+        val origin = originElapsedNs ?: sample.elapsedRealtimeNs.also { originElapsedNs = it }
+        if (sample.elapsedRealtimeNs < origin) return
+        val secIdx = (sample.elapsedRealtimeNs - origin) / 1_000_000_000L
+        val mag = sqrt(
+            sample.x.toDouble() * sample.x.toDouble() +
+                sample.y.toDouble() * sample.y.toDouble() +
+                sample.z.toDouble() * sample.z.toDouble()
+        )
+        val open = magSecIdx
+        if (open == null) {
+            magSecIdx = secIdx
+            magSum = mag
+            magSqSum = mag * mag
+            magCount = 1
+        } else if (secIdx == open) {
+            magSum += mag
+            magSqSum += mag * mag
+            magCount++
+        } else if (secIdx > open) {
+            if (magCount > 0) {
+                val mean = magSum / magCount
+                val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
+                lastMagMeanUt = mean
+                lastMagStdUt = sqrt(variance)
+            }
+            magSecIdx = secIdx
+            magSum = mag
+            magSqSum = mag * mag
+            magCount = 1
+        }
+    }
+
     private fun ingestVector(sample: MotionSample, dx: Double, dy: Double, dz: Double): List<DetectedStationEvent> {
         val origin = originElapsedNs ?: sample.elapsedRealtimeNs.also { originElapsedNs = it }
         if (sample.elapsedRealtimeNs < origin) return emptyList()
@@ -166,6 +283,7 @@ class ImuStopDetector(
             curEndUtcMs = sample.utcEpochMs
             curEndElapsedNs = sample.elapsedRealtimeNs
             curMagSum += mag
+            curMagSqSum += mag * mag
             curCount++
         } else if (secIdx > openSec) {
             finalizeCurrentBucket()
@@ -174,6 +292,10 @@ class ImuStopDetector(
             while (nextEvalIdx + half < buckets.size) {
                 emitted.addAll(evaluateBucket(nextEvalIdx))
                 nextEvalIdx++
+            }
+            buckets.lastOrNull()?.let { b ->
+                lastRoughnessRms = b.stdMag
+                refreshLiveSummary(lastMeanMag = b.meanMag)
             }
         }
         return emitted
@@ -186,12 +308,15 @@ class ImuStopDetector(
         curEndUtcMs = utcMs
         curEndElapsedNs = elapsedNs
         curMagSum = mag
+        curMagSqSum = mag * mag
         curCount = 1
     }
 
     private fun finalizeCurrentBucket() {
         val sec = curSecIdx ?: return
         if (curCount > 0) {
+            val mean = curMagSum / curCount
+            val variance = (curMagSqSum / curCount - mean * mean).coerceAtLeast(0.0)
             buckets.add(
                 SecBucket(
                     secIdx = sec,
@@ -199,13 +324,45 @@ class ImuStopDetector(
                     startElapsedNs = curStartElapsedNs,
                     endUtcMs = curEndUtcMs,
                     endElapsedNs = curEndElapsedNs,
-                    meanMag = curMagSum / curCount
+                    meanMag = mean,
+                    stdMag = sqrt(variance)
                 )
             )
         }
         curSecIdx = null
         curCount = 0
         curMagSum = 0.0
+        curMagSqSum = 0.0
+    }
+
+    private fun refreshLiveSummary(lastMeanMag: Double) {
+        val walking = isWalkingAt(latestElapsedNs)
+        val motionState = when {
+            walking -> "WALKING / TRANSFER"
+            lastGyroMeanRadS >= 0.40 -> "HANDLING"
+            inDwell -> "STOPPED"
+            lastMeanMag >= lastExitTh + 0.12 || lastMagStdUt >= 4.5 -> "ACCEL / BRAKE"
+            else -> "CRUISING"
+        }
+        val roughLabel = when {
+            lastRoughnessRms < 0.07 -> "Smooth"
+            lastRoughnessRms < 0.16 -> "Moderate"
+            else -> "Rough"
+        }
+        val magLabel = when {
+            lastMagStdUt < 1.5 -> "Idle"
+            lastMagStdUt < 4.5 -> "Cruising"
+            else -> "Traction Surge"
+        }
+        liveSummary = LiveImuSummary(
+            motionState = motionState,
+            roughnessRmsMps2 = lastRoughnessRms,
+            roughnessLabel = roughLabel,
+            magFieldUt = lastMagMeanUt,
+            magStdUt = lastMagStdUt,
+            magTractionLabel = magLabel,
+            stepCount = totalSteps
+        )
     }
 
     private fun adaptiveThresholds(idx: Int): Pair<Double, Double> {
@@ -242,12 +399,15 @@ class ImuStopDetector(
         smoothed.add(med)
 
         val (enterTh, exitTh) = adaptiveThresholds(smoothed.size - 1)
+        lastEnterTh = enterTh
+        lastExitTh = exitTh
 
+        val walkingNow = isWalkingAt(buckets[idx].endElapsedNs)
         val emitted = mutableListOf<DetectedStationEvent>()
-        if (!inDwell && med <= enterTh) {
+        if (!inDwell && !walkingNow && med <= enterTh) {
             inDwell = true
             dwellStartIdx = idx
-        } else if (inDwell && med > exitTh) {
+        } else if (inDwell && (walkingNow || med > exitTh)) {
             closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
             inDwell = false
         }
