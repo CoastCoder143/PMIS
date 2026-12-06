@@ -145,4 +145,53 @@ class RadioFingerprinterAndImuTest {
         assertEquals(1, arrivals.size)
         assertEquals("imu_dwell_v2.1.0", arrivals.first().algorithmVersion)
     }
+
+    @Test
+    fun offlineCellTowerLookupResolvesSingaporeMcc525AndNearestMrt() {
+        val net = sampleNetwork()
+        val lookup = OfflineCellTowerLookup(
+            records = listOf(
+                OfflineCellRecord("LTE", 10, 4013, 123456L, 11, 1.3440, 103.7212, 320, 45, "EW26", 40),
+                OfflineCellRecord("LTE", 1, 1008, 654321L, 242, 1.3422, 103.7325, 280, 60, "EW25", 20)
+            ),
+            network = net
+        )
+        val est = lookup.locate(
+            listOf(CellObservation(1_765_000_000_000L, 10_000_000_000L, "LTE", true, "525", "10", 123456L, 11, 4013, 3650, -98, -14, 2, -78, 0))
+        )
+        assertNotNull(est)
+        assertEquals("EW26", est!!.nearestStationId)
+        assertEquals("Lakeside", est.nearestStationName)
+        assertTrue(est.nearestStationDistM!! < 100.0)
+    }
+
+    @Test
+    fun networkProviderFallbackWorksWhenGpsIsAbsentAndTagsProvenance() {
+        val net = sampleNetwork()
+        val det = GpsStationPassageDetector(net, initialLineCode = "EWL")
+        val u0 = 1_765_000_000_000L
+        val t0 = 50_000_000_000L
+        val events = det.processSample(
+            org.pmis.core.LocationSample(
+                utcEpochMs = u0,
+                elapsedRealtimeNs = t0,
+                fixElapsedNs = t0,
+                fixAgeS = 0.2,
+                latitude = 1.3442,
+                longitude = 103.7209,
+                altitudeM = null,
+                accuracyM = 45.0,
+                verticalAccuracyM = null,
+                speedMps = 0.0,
+                speedAccuracyMps = null,
+                bearingDeg = null,
+                bearingAccuracyDeg = null,
+                provider = "network",
+                isFresh = true,
+                isGnssAvailable = false
+            )
+        ) + det.flush()
+        assertTrue(events.any { it.stationId == "EW26" && it.eventType == "coordinate_passage" && !it.gpsAvailable })
+        assertTrue(events.any { it.detectionMethod.startsWith("network_provider_") })
+    }
 }

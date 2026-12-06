@@ -221,9 +221,16 @@ class MrtRecordingActivity : AppCompatActivity() {
         }
         val gpsOk = intent.getBooleanExtra("gps_available", false)
         val gpsFixes = intent.getIntExtra("gps_fix_count", 0)
+        val netFixes = intent.getIntExtra("network_fix_count", 0)
+        val lastProv = intent.getStringExtra("last_provider") ?: "gps"
         val satsUsed = intent.getIntExtra("gnss_sats_used", 0)
         val satsVis = intent.getIntExtra("gnss_sats_visible", 0)
         val avgCn0 = intent.getDoubleExtra("gnss_avg_cn0", 0.0)
+        val cellDbTowers = intent.getIntExtra("cell_db_towers", 0)
+        val cellDbNearestId = intent.getStringExtra("cell_db_nearest_id")
+        val cellDbNearestName = intent.getStringExtra("cell_db_nearest_name")
+        val cellDbNearestDist = if (intent.hasExtra("cell_db_nearest_dist_m")) intent.getDoubleExtra("cell_db_nearest_dist_m", 0.0) else null
+        val cellDbRadius = if (intent.hasExtra("cell_db_radius_m")) intent.getIntExtra("cell_db_radius_m", 0) else null
         val wifiScans = intent.getIntExtra("wifi_scans", 0)
         val wifiAps = intent.getIntExtra("wifi_last_aps", 0)
         val wifiStrongSsid = intent.getStringExtra("wifi_strongest_ssid")
@@ -258,9 +265,16 @@ class MrtRecordingActivity : AppCompatActivity() {
             val lon = intent.getDoubleExtra("last_lon", 0.0)
             val acc = if (intent.hasExtra("last_accuracy_m")) "±${"%.1f".format(intent.getDoubleExtra("last_accuracy_m", 0.0))} m" else ""
             val spd = if (intent.hasExtra("last_speed_mps")) "${"%.1f".format(intent.getDoubleExtra("last_speed_mps", 0.0))} m/s" else ""
-            "GPS: ${if (gpsOk) "OK" else "Stale"} — $satDiag ($gpsFixes fixes)\n  ${"%.5f".format(lat)}, ${"%.5f".format(lon)} ($acc $spd)"
+            val srcTag = if (lastProv == "network") "Network/Hotspot" else if (gpsOk) "GPS OK" else "GPS Stale"
+            "Loc ($srcTag): $satDiag ($gpsFixes GPS / $netFixes Net)\n  ${"%.5f".format(lat)}, ${"%.5f".format(lon)} ($acc $spd)"
         } else {
-            "GPS: $satDiag ($gpsFixes fixes)"
+            "Loc: $satDiag ($gpsFixes GPS / $netFixes Net)"
+        }
+
+        val cellDbLine = if (cellDbNearestName != null && cellDbNearestDist != null) {
+            "SG Cell-DB ($cellDbTowers): near ${cellDbNearestId ?: ""} $cellDbNearestName (~${cellDbNearestDist.toInt()}m, ±${cellDbRadius ?: 0}m)"
+        } else {
+            "SG Cell-DB: $cellDbTowers offline towers ready"
         }
 
         val wifiLine = if (wifiStrongSsid != null && wifiStrongRssi != null) {
@@ -275,6 +289,7 @@ class MrtRecordingActivity : AppCompatActivity() {
             appendLine(gpsLine)
             appendLine(wifiLine)
             appendLine("Cellular: $cellStatus ($cellPolls polls)")
+            appendLine(cellDbLine)
             appendLine("Radio Map: $learnedStns stns ($learnedAps APs, $learnedCells towers) | Matches: $radioMatches")
             appendLine("Motion: $motionState | Steps: $steps")
             appendLine("Roughness: ${"%.3f".format(roughRms)} m/s² ($roughLabel)")

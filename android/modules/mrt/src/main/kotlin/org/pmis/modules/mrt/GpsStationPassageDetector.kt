@@ -110,6 +110,8 @@ data class GpsDetectorConfig(
     val proximityRadiusM: Double = 100.0,
     val exitHysteresisRadiusM: Double = 145.0,
     val maxAccuracyM: Double = 35.0,
+    val maxNetworkAccuracyM: Double = 85.0,
+    val networkFallbackAfterGpsGapS: Double = 6.0,
     val maxLocationAgeS: Double = 5.0,
     val maxFixGapS: Double = 5.0,
     val duplicateCoordEpsilonM: Double = 1.0,
@@ -120,8 +122,9 @@ data class GpsDetectorConfig(
 )
 
 /**
- * Pure-Kotlin GPS station passage, arrival, departure, multi-line auto-detect & interchange switcher.
- * Algorithm ID: gps_passage_v1.2.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
+ * Pure-Kotlin GPS (+ optional AOSP NETWORK_PROVIDER fallback when GPS is blocked) station passage,
+ * arrival, departure, multi-line auto-detect & interchange switcher.
+ * Algorithm ID: gps_passage_v1.3.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
  */
 class GpsStationPassageDetector(
     private val network: MrtNetworkGraph,
@@ -131,7 +134,7 @@ class GpsStationPassageDetector(
     private val config: GpsDetectorConfig = GpsDetectorConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "gps_passage_v1.2.0"
+        const val ALGORITHM_VERSION = "gps_passage_v1.3.0"
         const val AUTO_LINE = "AUTO"
     }
 
@@ -162,6 +165,8 @@ class GpsStationPassageDetector(
     private var departureFix: LocationSample? = null
     private var outStopStartFix: LocationSample? = null
     private var prevValidFix: LocationSample? = null
+    private var lastValidGpsNs: Long? = null
+    private var activeUsedGnss: Boolean = true
 
     val latestStationName: String?
         get() = (activeStation ?: lastStationId?.let { network.stations[it] })?.stationName
@@ -300,10 +305,24 @@ class GpsStationPassageDetector(
     }
 
     fun processSample(fix: LocationSample): List<DetectedStationEvent> {
-        if (!fix.isGnssAvailable || !fix.isFresh) return emptyList()
+        if (!fix.isFresh) return emptyList()
         if (fix.fixAgeS > config.maxLocationAgeS) return emptyList()
+
+        val isNetworkFallback = !fix.isGnssAvailable && fix.provider == "network"
+        if (!fix.isGnssAvailable && !isNetworkFallback) return emptyList()
+
         val accM = fix.accuracyM
-        if (accM != null && accM > config.maxAccuracyM) return emptyList()
+        if (isNetworkFallback) {
+            // Only accept AOSP NETWORK_PROVIDER when GPS has been absent for >= networkFallbackAfterGpsGapS
+            val lastGps = lastValidGpsNs
+            if (lastGps != null && (fix.elapsedRealtimeNs - lastGps) / 1e9 < config.networkFallbackAfterGpsGapS) {
+                return emptyList()
+            }
+            if (accM == null || accM > config.maxNetworkAccuracyM) return emptyList()
+        } else {
+            if (accM != null && accM > config.maxAccuracyM) return emptyList()
+            lastValidGpsNs = fix.elapsedRealtimeNs
+        }
 
         // Guard against re-stamped cached GPS fixes emitted after a >maxFixGapS screen-off gap
         val prev = prevValidFix
@@ -325,6 +344,7 @@ class GpsStationPassageDetector(
         if (stn != null) {
             val dist = GeoMath.haversineMeters(fix.latitude, fix.longitude, stn.latitude, stn.longitude)
             if (dist <= config.exitHysteresisRadiusM) {
+                if (fix.isGnssAvailable) activeUsedGnss = true
                 val p = prevValidFix
                 if (p != null && !isPostGap) {
                     val (frac, cpaDist) = GeoMath.cpaPassageFraction(
@@ -353,19 +373,19 @@ class GpsStationPassageDetector(
                     val dwellS = (fix.elapsedRealtimeNs - stationaryStartFix!!.elapsedRealtimeNs) / 1e9
                     if (!arrivalEmitted && dwellS >= config.minStationaryDurationS) {
                         arrivalEmitted = true
-                        val (conf, score) = scoreConfidence(bestCpaAccM, bestDistM, true)
+                        val (conf, score) = scoreConfidence(bestCpaAccM, bestDistM, true, activeUsedGnss)
                         emitted.add(
                             DetectedStationEvent(
                                 stationId = stn.stationId,
                                 eventType = "station_arrival",
                                 eventUtcMs = stationaryStartFix!!.utcEpochMs,
                                 eventElapsedNs = stationaryStartFix!!.elapsedRealtimeNs,
-                                timestampUncertaintyS = 1.0,
-                                detectionMethod = "gps_speed_dwell",
-                                supportingEvidenceJson = """{"distance_m":${"%.2f".format(dist)}}""",
+                                timestampUncertaintyS = if (activeUsedGnss) 1.0 else 3.0,
+                                detectionMethod = if (activeUsedGnss) "gps_speed_dwell" else "network_provider_dwell",
+                                supportingEvidenceJson = """{"distance_m":${"%.2f".format(dist)},"provider":"${fix.provider}"}""",
                                 confidenceLevel = conf,
                                 confidenceScore = score,
-                                gpsAvailable = true,
+                                gpsAvailable = activeUsedGnss,
                                 algorithmVersion = ALGORITHM_VERSION
                             )
                         )
@@ -420,11 +440,12 @@ class GpsStationPassageDetector(
 
             activeStation = bestCand.first
             entryFix = fix
+            activeUsedGnss = fix.isGnssAvailable
             bestDistM = bestCand.second
             bestCpaUtcMs = fix.utcEpochMs
             bestCpaNs = fix.elapsedRealtimeNs
             bestCpaAccM = fix.accuracyM
-            bestCpaUncertaintyS = 1.0
+            bestCpaUncertaintyS = if (fix.isGnssAvailable) 1.0 else 3.0
             val fixSpd = fix.speedMps
             if (fixSpd != null && fixSpd <= config.stationarySpeedMps) {
                 stationaryStartFix = fix
@@ -435,12 +456,12 @@ class GpsStationPassageDetector(
                     eventType = "proximity_entry",
                     eventUtcMs = fix.utcEpochMs,
                     eventElapsedNs = fix.elapsedRealtimeNs,
-                    timestampUncertaintyS = 1.0,
-                    detectionMethod = "gps_proximity_entry",
-                    supportingEvidenceJson = """{"radius_m":${config.proximityRadiusM}}""",
+                    timestampUncertaintyS = if (fix.isGnssAvailable) 1.0 else 3.0,
+                    detectionMethod = if (fix.isGnssAvailable) "gps_proximity_entry" else "network_provider_proximity_entry",
+                    supportingEvidenceJson = """{"radius_m":${config.proximityRadiusM},"provider":"${fix.provider}"}""",
                     confidenceLevel = DetectionConfidence.PROBABLE,
-                    confidenceScore = 0.75,
-                    gpsAvailable = true,
+                    confidenceScore = if (fix.isGnssAvailable) 0.75 else 0.65,
+                    gpsAvailable = fix.isGnssAvailable,
                     algorithmVersion = ALGORITHM_VERSION
                 )
             )
@@ -604,7 +625,7 @@ class GpsStationPassageDetector(
             }
         }
 
-        val (conf, score) = scoreConfidence(bestCpaAccM, bestDistM, arrivalEmitted)
+        val (conf, score) = scoreConfidence(bestCpaAccM, bestDistM, arrivalEmitted, activeUsedGnss)
         val cpaNs = bestCpaNs
         val cpaUtc = bestCpaUtcMs
         if (cpaNs != null && cpaUtc != null) {
@@ -615,11 +636,11 @@ class GpsStationPassageDetector(
                     eventUtcMs = cpaUtc,
                     eventElapsedNs = cpaNs,
                     timestampUncertaintyS = bestCpaUncertaintyS,
-                    detectionMethod = "gps_cpa_interpolation",
-                    supportingEvidenceJson = """{"closest_distance_m":${"%.2f".format(bestDistM)}}""",
+                    detectionMethod = if (activeUsedGnss) "gps_cpa_interpolation" else "network_provider_cpa",
+                    supportingEvidenceJson = """{"closest_distance_m":${"%.2f".format(bestDistM)},"gps":$activeUsedGnss}""",
                     confidenceLevel = conf,
                     confidenceScore = score,
-                    gpsAvailable = true,
+                    gpsAvailable = activeUsedGnss,
                     algorithmVersion = ALGORITHM_VERSION
                 )
             )
@@ -633,11 +654,11 @@ class GpsStationPassageDetector(
                     eventUtcMs = cpaUtc ?: entry.utcEpochMs,
                     eventElapsedNs = cpaNs ?: entry.elapsedRealtimeNs,
                     timestampUncertaintyS = bestCpaUncertaintyS ?: 1.5,
-                    detectionMethod = "gps_speed_no_dwell",
-                    supportingEvidenceJson = """{"closest_distance_m":${"%.2f".format(bestDistM)}}""",
+                    detectionMethod = if (activeUsedGnss) "gps_speed_no_dwell" else "network_provider_passage",
+                    supportingEvidenceJson = """{"closest_distance_m":${"%.2f".format(bestDistM)},"gps":$activeUsedGnss}""",
                     confidenceLevel = conf,
                     confidenceScore = score,
-                    gpsAvailable = true,
+                    gpsAvailable = activeUsedGnss,
                     algorithmVersion = ALGORITHM_VERSION
                 )
             )
@@ -649,12 +670,12 @@ class GpsStationPassageDetector(
                     eventType = "station_departure",
                     eventUtcMs = dep.utcEpochMs,
                     eventElapsedNs = dep.elapsedRealtimeNs,
-                    timestampUncertaintyS = 1.0,
-                    detectionMethod = "gps_speed_departure",
+                    timestampUncertaintyS = if (activeUsedGnss) 1.0 else 3.0,
+                    detectionMethod = if (activeUsedGnss) "gps_speed_departure" else "network_provider_departure",
                     supportingEvidenceJson = """{"speed_mps":${dep.speedMps ?: 0.0}}""",
                     confidenceLevel = conf,
                     confidenceScore = score,
-                    gpsAvailable = true,
+                    gpsAvailable = activeUsedGnss,
                     algorithmVersion = ALGORITHM_VERSION
                 )
             )
@@ -663,6 +684,7 @@ class GpsStationPassageDetector(
         lastStationId = stn.stationId
         activeStation = null
         entryFix = null
+        activeUsedGnss = true
         bestDistM = Double.POSITIVE_INFINITY
         bestCpaUtcMs = null
         bestCpaNs = null
@@ -674,13 +696,19 @@ class GpsStationPassageDetector(
         return out
     }
 
-    private fun scoreConfidence(accM: Double?, minDistM: Double, hasStop: Boolean): Pair<DetectionConfidence, Double> {
+    private fun scoreConfidence(
+        accM: Double?,
+        minDistM: Double,
+        hasStop: Boolean,
+        usedGnss: Boolean = true
+    ): Pair<DetectionConfidence, Double> {
         val acc = accM ?: 25.0
         var score = 1.0 - minOf(0.45, acc / 80.0) - minOf(0.35, minDistM / 250.0)
         if (hasStop) score = minOf(0.99, score + 0.08)
+        if (!usedGnss) score = minOf(0.82, score)
         score = score.coerceIn(0.10, 0.99)
         val level = when {
-            acc <= 25.0 && minDistM <= 65.0 -> DetectionConfidence.HIGH
+            usedGnss && acc <= 25.0 && minDistM <= 65.0 -> DetectionConfidence.HIGH
             minDistM <= 110.0 -> DetectionConfidence.PROBABLE
             else -> DetectionConfidence.AMBIGUOUS
         }

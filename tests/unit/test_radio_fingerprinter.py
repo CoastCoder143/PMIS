@@ -119,6 +119,24 @@ class RadioFingerprinterAndStoreTest(unittest.TestCase):
                 self.assertEqual(store.get_wifi_observations("j_radio"), [])
                 self.assertEqual(store.get_cell_observations("j_radio"), [])
 
+    def test_singapore_offline_cell_tower_asset_exists_and_valid(self) -> None:
+        import gzip
+        import json
+
+        repo_root = Path(__file__).resolve().parents[2]
+        gz_asset = repo_root / "android" / "app" / "src" / "main" / "assets" / "sg_cell_towers_mcc525.csv.gz"
+        manifest_path = repo_root / "data" / "processed" / "sg_cell_towers_manifest.json"
+        self.assertTrue(gz_asset.exists())
+        self.assertTrue(manifest_path.exists())
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertGreater(manifest["sg_towers_count"], 10_000)
+        self.assertEqual(manifest["licence"], "CC BY-SA 4.0")
+        with gzip.open(gz_asset, "rt", encoding="utf-8") as f:
+            header = f.readline().strip()
+            first = f.readline().strip()
+        self.assertIn("radio,mnc,tac,ci,pci,lat,lon", header)
+        self.assertTrue(len(first.split(",")) >= 9)
+
 
 if __name__ == "__main__":
     unittest.main()

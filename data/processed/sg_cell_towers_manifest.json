@@ -1,0 +1,26 @@
+{
+  "dataset_version": "2026-10-06-opencellid-mcc525",
+  "generated_at_utc": "2026-12-06T16:10:09.479644+00:00",
+  "source_url": "https://huggingface.co/datasets/yuiseki/opencellid/resolve/main/raw/2026-10-06/cell_towers.csv.gz",
+  "snapshot_date": "2026-10-06",
+  "licence": "CC BY-SA 4.0",
+  "attribution": "Cell tower data from OpenCellID (https://opencellid.org), licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Changes: filtered to Singapore (MCC 525, bounding box 1.15-1.50N, 103.55-104.15E) and packaged as a compact offline lookup CSV.",
+  "global_rows_scanned": 5502843,
+  "sg_towers_count": 40117,
+  "towers_within_500m_of_mrt": 14037,
+  "by_radio": {
+    "UMTS": 34280,
+    "LTE": 2830,
+    "NR": 2912,
+    "GSM": 95
+  },
+  "by_mnc": {
+    "1": 19594,
+    "3": 12491,
+    "5": 7626,
+    "10": 404,
+    "935": 2
+  },
+  "csv_bytes": 2424845,
+  "android_asset_gz_bytes": 644939
+}

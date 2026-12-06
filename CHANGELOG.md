@@ -1,5 +1,10 @@
 # Changelog (CHANGELOG.md)
 
+## [0.6.0] - 2026-12-07
+### Added
+- **Bundled Offline Singapore Cell Tower Table (`MCC 525`):** Reproducible builder [build_sg_cell_database.py](tools/import_cell_data/build_sg_cell_database.py) filtering OpenCelliD (`2026-10-06`, CC BY-SA 4.0) to `40,117` Singapore towers (`14,037` within 500 m of an MRT station; `2,830` LTE + `2,912` NR 5G + `34,280` UMTS + `95` GSM) packaged into a `645 KB` offline Android asset (`sg_cell_towers_mcc525.csv.gz`) with `O(1)` `OfflineCellTowerLookup` displaying live approximate location & nearest MRT station on screen.
+- **Optional AOSP `LocationManager.NETWORK_PROVIDER` Fallback (`gps_passage_v1.3.0`):** Pure-AOSP network location fallback (zero Play Services SDK) active only when GPS is absent for `>= 6 s` and accuracy `<= 85 m` — supports hotspot-tethered rides (e.g. sharing hotspot from another phone to the expired-SIM A32) and automatically trains local offline Wi-Fi + Cell station fingerprints on sharp (`<= 65 m`) station passages.
+
 ## [0.5.0] - 2026-12-06
 ### Added
 - **Passive Wi-Fi BSSID Scanner (`WifiScanCollector`):** Pure-AOSP `WifiManager` periodic scanner (`12 s` cadence, works even with Wi-Fi OFF when Wi-Fi scanning is enabled) writing raw BSSID/SSID/RSSI/frequency observations to `wifi_observations` and exporting `*_wifi.csv`.

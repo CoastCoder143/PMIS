@@ -20,13 +20,16 @@ data class GnssStatusSnapshot(
 )
 
 /**
- * Pure AOSP LocationManager + GnssStatus collector (zero Google Play Services dependencies).
+ * Pure AOSP LocationManager (GPS_PROVIDER + optional NETWORK_PROVIDER fallback) + GnssStatus
+ * collector (zero Google Play Services SDK dependencies).
  */
 class GpsLocationCollector(
     private val context: Context,
     private val minTimeMs: Long = 1000L,
     private val minDistanceM: Float = 0f,
     private val maxFreshAgeS: Double = 5.0,
+    private val enableNetworkFallback: Boolean = true,
+    private val networkMinTimeMs: Long = 3000L,
     private val onGnssStatus: ((GnssStatusSnapshot) -> Unit)? = null,
     private val onSample: (LocationSample) -> Unit
 ) : LocationListener {
@@ -81,25 +84,42 @@ class GpsLocationCollector(
     @SuppressLint("MissingPermission")
     fun start(): Boolean {
         if (started) return true
-        if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+        val gpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        val netEnabled = enableNetworkFallback && locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        if (!gpsEnabled && !netEnabled) {
             return false
         }
-        locationManager.requestLocationUpdates(
-            LocationManager.GPS_PROVIDER,
-            minTimeMs,
-            minDistanceM,
-            this,
-            Looper.getMainLooper()
-        )
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                locationManager.registerGnssStatusCallback(context.mainExecutor, gnssCallback)
-            } else {
-                @Suppress("DEPRECATION")
-                locationManager.registerGnssStatusCallback(gnssCallback, mainHandler)
+        if (gpsEnabled) {
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                minTimeMs,
+                minDistanceM,
+                this,
+                Looper.getMainLooper()
+            )
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    locationManager.registerGnssStatusCallback(context.mainExecutor, gnssCallback)
+                } else {
+                    @Suppress("DEPRECATION")
+                    locationManager.registerGnssStatusCallback(gnssCallback, mainHandler)
+                }
+            } catch (_: SecurityException) {
+                // Gracefully continue with LocationListener even if GNSS status is unavailable
             }
-        } catch (_: SecurityException) {
-            // Gracefully continue with LocationListener even if GNSS status is unavailable
+        }
+        if (netEnabled) {
+            try {
+                locationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER,
+                    networkMinTimeMs,
+                    minDistanceM,
+                    this,
+                    Looper.getMainLooper()
+                )
+            } catch (_: Exception) {
+                // Optional fallback; ignore if OEM disables network provider
+            }
         }
         started = true
         return true
@@ -121,6 +141,8 @@ class GpsLocationCollector(
         val nowUtcMs = System.currentTimeMillis()
         val fixElapsedNs = location.elapsedRealtimeNanos
         val ageS = ((nowElapsedNs - fixElapsedNs).coerceAtLeast(0L)) / 1_000_000_000.0
+        val prov = location.provider ?: LocationManager.GPS_PROVIDER
+        val isGps = prov == LocationManager.GPS_PROVIDER
         val sample = LocationSample(
             utcEpochMs = nowUtcMs,
             elapsedRealtimeNs = nowElapsedNs,
@@ -135,9 +157,9 @@ class GpsLocationCollector(
             speedAccuracyMps = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond.toDouble() else null,
             bearingDeg = if (location.hasBearing()) location.bearing.toDouble() else null,
             bearingAccuracyDeg = if (Build.VERSION.SDK_INT >= 26 && location.hasBearingAccuracy()) location.bearingAccuracyDegrees.toDouble() else null,
-            provider = location.provider ?: LocationManager.GPS_PROVIDER,
+            provider = prov,
             isFresh = ageS <= maxFreshAgeS,
-            isGnssAvailable = true
+            isGnssAvailable = isGps
         )
         onSample(sample)
     }

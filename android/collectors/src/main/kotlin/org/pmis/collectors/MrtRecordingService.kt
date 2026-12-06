@@ -17,9 +17,12 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import org.pmis.modules.mrt.GpsStationPassageDetector
 import org.pmis.modules.mrt.ImuStopDetector
+import org.pmis.modules.mrt.OfflineCellEstimate
+import org.pmis.modules.mrt.OfflineCellTowerLookup
 import org.pmis.modules.mrt.RadioStationFingerprinter
 import org.pmis.storage.MrtAssetRepository
 import org.pmis.storage.PmisDatabaseHelper
+import org.pmis.storage.SgCellAssetRepository
 import java.util.UUID
 
 /**
@@ -60,11 +63,15 @@ class MrtRecordingService : Service() {
     private var detector: GpsStationPassageDetector? = null
     private var imuStopDetector: ImuStopDetector? = null
     private var radioFingerprinter: RadioStationFingerprinter? = null
+    private var offlineCellLookup: OfflineCellTowerLookup? = null
+    private var lastCellEstimate: OfflineCellEstimate? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var startElapsedNs: Long = 0L
     private var recordedStationsCount: Int = 0
     private var gpsFixCount: Int = 0
+    private var networkFixCount: Int = 0
     private var gpsAvailable: Boolean = false
+    private var lastProvider: String? = null
     private var lastLat: Double? = null
     private var lastLon: Double? = null
     private var lastAccuracyM: Double? = null
@@ -180,7 +187,10 @@ class MrtRecordingService : Service() {
         isRecording = true
         recordedStationsCount = 0
         gpsFixCount = 0
+        networkFixCount = 0
         gpsAvailable = false
+        lastProvider = null
+        lastCellEstimate = null
         lastLat = null
         lastLon = null
         lastAccuracyM = null
@@ -201,6 +211,7 @@ class MrtRecordingService : Service() {
         }
 
         val net = MrtAssetRepository.loadNetwork(this)
+        offlineCellLookup = SgCellAssetRepository.loadLookup(this, net)
         detector = GpsStationPassageDetector(net, lineCode, direction, boardingId)
         imuStopDetector = ImuStopDetector()
         radioFingerprinter = RadioStationFingerprinter(
@@ -217,10 +228,16 @@ class MrtRecordingService : Service() {
 
         gpsCollector = GpsLocationCollector(
             context = this,
+            enableNetworkFallback = true,
             onGnssStatus = { snap -> lastGnssStatus = snap }
         ) { fix ->
-            gpsFixCount++
-            gpsAvailable = fix.isGnssAvailable && fix.isFresh
+            if (fix.isGnssAvailable) {
+                gpsFixCount++
+                gpsAvailable = fix.isFresh
+            } else {
+                networkFixCount++
+            }
+            lastProvider = fix.provider
             lastLat = fix.latitude
             lastLon = fix.longitude
             lastAccuracyM = fix.accuracyM
@@ -232,7 +249,8 @@ class MrtRecordingService : Service() {
                 recordedStationsCount += events.count { it.eventType == "coordinate_passage" || it.eventType == "station_arrival" }
                 for (ev in events) {
                     val sid = ev.stationId
-                    if (sid != null && (ev.eventType == "station_arrival" || ev.eventType == "coordinate_passage")) {
+                    val accOkForLearn = fix.isGnssAvailable || (fix.accuracyM != null && fix.accuracyM!! <= 65.0)
+                    if (sid != null && accOkForLearn && (ev.eventType == "station_arrival" || ev.eventType == "coordinate_passage" || ev.eventType == "proximity_entry")) {
                         radioFingerprinter?.anchorStation(sid, ev.eventElapsedNs)
                     }
                 }
@@ -270,6 +288,9 @@ class MrtRecordingService : Service() {
 
         cellCollector = CellSignalCollector(this, pollIntervalMs = 5_000L) { batch ->
             db.insertCellBatch(jid, batch)
+            offlineCellLookup?.locate(batch)?.let { est ->
+                lastCellEstimate = est
+            }
             val match = radioFingerprinter?.ingestCell(
                 batch = batch,
                 activeLineCode = detector?.activeLineCode,
@@ -384,9 +405,20 @@ class MrtRecordingService : Service() {
             putExtra("next_station_id", detector?.nextExpectedStationId() ?: "")
             putExtra("gps_available", gpsAvailable)
             putExtra("gps_fix_count", gpsFixCount)
+            putExtra("network_fix_count", networkFixCount)
+            lastProvider?.let { putExtra("last_provider", it) }
             putExtra("gnss_sats_visible", gnss.satellitesVisible)
             putExtra("gnss_sats_used", gnss.satellitesUsed)
             putExtra("gnss_avg_cn0", gnss.avgCn0DbHz)
+            putExtra("cell_db_towers", offlineCellLookup?.towerCount ?: 0)
+            lastCellEstimate?.let { est ->
+                putExtra("cell_db_lat", est.latitude)
+                putExtra("cell_db_lon", est.longitude)
+                putExtra("cell_db_radius_m", est.estimatedRadiusM)
+                est.nearestStationId?.let { putExtra("cell_db_nearest_id", it) }
+                est.nearestStationName?.let { putExtra("cell_db_nearest_name", it) }
+                est.nearestStationDistM?.let { putExtra("cell_db_nearest_dist_m", it) }
+            }
             putExtra("wifi_scans", wifiCollector?.scanCount ?: 0)
             putExtra("wifi_last_aps", wifiCollector?.lastApCount ?: 0)
             putExtra("wifi_total_obs", wifiCollector?.totalObsCount ?: 0L)
