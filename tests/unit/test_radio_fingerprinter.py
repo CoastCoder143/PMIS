@@ -1,0 +1,124 @@
+"""Tests for Wi-Fi/Cell radio fingerprinting (radio_fp_v1.0.0) and SQLite v2 radio tables."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from pmis.algorithms.radio_fingerprinter import (
+    ALGORITHM_VERSION,
+    build_station_fingerprints,
+    match_radio_snapshot,
+)
+from pmis.db.store import PmisStore
+
+
+class RadioFingerprinterAndStoreTest(unittest.TestCase):
+    def test_hotspot_rejection_and_station_matching(self) -> None:
+        fps = build_station_fingerprints(
+            anchored_wifi=[
+                (
+                    "EW26",
+                    [
+                        {"bssid": "aa:aa:aa:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -62},
+                        {"bssid": "aa:aa:aa:00:00:02", "ssid": "SMRT-EW26", "rssi_dbm": -67},
+                        {"bssid": "ff:ff:ff:99:99:99", "ssid": "Commuter-Hotspot", "rssi_dbm": -55},
+                    ],
+                ),
+                (
+                    "EW25",
+                    [
+                        {"bssid": "bb:bb:bb:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -63},
+                        {"bssid": "ff:ff:ff:99:99:99", "ssid": "Commuter-Hotspot", "rssi_dbm": -56},
+                    ],
+                ),
+            ],
+            anchored_cell=[
+                (
+                    "EW26",
+                    [{"radio_type": "LTE", "mcc": "525", "mnc": "10", "ci": 123456, "pci": 11, "rsrp_dbm": -98}],
+                )
+            ],
+        )
+        self.assertEqual(fps["algorithm_version"], ALGORITHM_VERSION)
+
+        # Moving hotspot seen at both EW26 & EW25 must be flagged
+        hotspot_rows = [r for r in fps["wifi_fingerprints"] if r["bssid"] == "ff:ff:ff:99:99:99"]
+        self.assertTrue(all(r["is_mobile_hotspot"] for r in hotspot_rows))
+
+        # Hotspot alone must not match
+        no_match = match_radio_snapshot(
+            wifi_obs=[{"bssid": "ff:ff:ff:99:99:99", "ssid": "Commuter-Hotspot", "rssi_dbm": -52}],
+            cell_obs=[],
+            wifi_fingerprints=fps["wifi_fingerprints"],
+            cell_fingerprints=fps["cell_fingerprints"],
+        )
+        self.assertIsNone(no_match)
+
+        # Stationary APs + Cell tower cleanly match EW26
+        hit = match_radio_snapshot(
+            wifi_obs=[
+                {"bssid": "aa:aa:aa:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -63},
+                {"bssid": "aa:aa:aa:00:00:02", "ssid": "SMRT-EW26", "rssi_dbm": -68},
+            ],
+            cell_obs=[
+                {"radio_type": "LTE", "is_registered": True, "mcc": "525", "mnc": "10", "ci": 123456, "pci": 11, "rsrp_dbm": -99}
+            ],
+            wifi_fingerprints=fps["wifi_fingerprints"],
+            cell_fingerprints=fps["cell_fingerprints"],
+            is_imu_stopped=True,
+        )
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["station_id"], "EW26")
+        self.assertEqual(hit["wifi_matched_aps"], 2)
+        self.assertEqual(hit["cell_matched_towers"], 1)
+
+    def test_store_wifi_and_cell_observations_cascade(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "v2.pmis.sqlite"
+            with PmisStore(db_path) as store:
+                store.register_device("dev_a32", "Samsung", "SM-A326B")
+                store.create_journey("j_radio", "dev_a32", 1765000000000, 1_000_000_000)
+                n_w = store.add_wifi_observations(
+                    "j_radio",
+                    [
+                        {
+                            "utc_epoch_ms": 1765000001000,
+                            "elapsed_realtime_ns": 2_000_000_000,
+                            "bssid": "AA:BB:CC:DD:EE:FF",
+                            "ssid": "Wireless@SGx",
+                            "rssi_dbm": -65,
+                            "frequency_mhz": 5180,
+                        }
+                    ],
+                )
+                n_c = store.add_cell_observations(
+                    "j_radio",
+                    [
+                        {
+                            "utc_epoch_ms": 1765000001000,
+                            "elapsed_realtime_ns": 2_000_000_000,
+                            "radio_type": "LTE",
+                            "is_registered": True,
+                            "mcc": "525",
+                            "mnc": "10",
+                            "ci": 123456,
+                            "pci": 11,
+                            "tac": 4013,
+                            "earfcn": 3650,
+                            "rsrp_dbm": -100,
+                        }
+                    ],
+                )
+                self.assertEqual(n_w, 1)
+                self.assertEqual(n_c, 1)
+                self.assertEqual(store.get_wifi_observations("j_radio")[0]["bssid"], "aa:bb:cc:dd:ee:ff")
+                self.assertEqual(store.get_cell_observations("j_radio")[0]["pci"], 11)
+                store.delete_journey("j_radio")
+                self.assertEqual(store.get_wifi_observations("j_radio"), [])
+                self.assertEqual(store.get_cell_observations("j_radio"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

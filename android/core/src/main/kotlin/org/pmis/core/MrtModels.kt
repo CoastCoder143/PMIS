@@ -68,6 +68,64 @@ data class MotionSample(
     val accuracyStatus: Int
 )
 
+data class WifiObservation(
+    val utcEpochMs: Long,
+    val elapsedRealtimeNs: Long,
+    val bssid: String,
+    val ssid: String?,
+    val rssiDbm: Int,
+    val frequencyMhz: Int?,
+    val channelWidthMhz: Int?
+)
+
+data class CellObservation(
+    val utcEpochMs: Long,
+    val elapsedRealtimeNs: Long,
+    val radioType: String,
+    val isRegistered: Boolean,
+    val mcc: String?,
+    val mnc: String?,
+    val ci: Long?,
+    val pci: Int?,
+    val tac: Int?,
+    val earfcn: Int?,
+    val rsrpDbm: Int?,
+    val rsrqDb: Int?,
+    val rssnrDb: Int?,
+    val rssiDbm: Int?,
+    val timingAdvance: Int?
+) {
+    fun canonicalCellKey(): String? {
+        val mccStr = mcc ?: "000"
+        val mncStr = mnc ?: "00"
+        return when {
+            ci != null -> "$radioType:$mccStr:$mncStr:ci=$ci"
+            pci != null && earfcn != null -> "$radioType:$mccStr:$mncStr:pci=$pci:earfcn=$earfcn"
+            pci != null -> "$radioType:$mccStr:$mncStr:pci=$pci"
+            else -> null
+        }
+    }
+}
+
+data class WifiFingerprintEntry(
+    val bssid: String,
+    val stationId: String,
+    val ssid: String?,
+    val sampleCount: Int,
+    val avgRssiDbm: Double,
+    val maxRssiDbm: Int,
+    val isMobileHotspot: Boolean
+)
+
+data class CellFingerprintEntry(
+    val cellKey: String,
+    val stationId: String,
+    val radioType: String,
+    val sampleCount: Int,
+    val avgRsrpDbm: Double,
+    val maxRsrpDbm: Int
+)
+
 enum class DetectionConfidence {
     CONFIRMED, HIGH, PROBABLE, AMBIGUOUS, MISSING
 }

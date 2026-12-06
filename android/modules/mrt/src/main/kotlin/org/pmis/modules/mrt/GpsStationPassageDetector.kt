@@ -166,11 +166,15 @@ class GpsStationPassageDetector(
     val latestStationName: String?
         get() = (activeStation ?: lastStationId?.let { network.stations[it] })?.stationName
 
-    fun nextExpectedStationName(): String? {
+    fun nextExpectedStationId(): String? {
         val refId = activeStation?.stationId ?: lastStationId ?: return null
         val lcode = activeLineCode ?: return null
         val edges = network.outgoingEdges(lcode, refId, inferredDirection)
-        val targetId = edges.firstOrNull()?.toStationId ?: return null
+        return edges.firstOrNull()?.toStationId
+    }
+
+    fun nextExpectedStationName(): String? {
+        val targetId = nextExpectedStationId() ?: return null
         return network.stations[targetId]?.stationName
     }
 
@@ -237,6 +241,61 @@ class GpsStationPassageDetector(
                 algorithmVersion = ALGORITHM_VERSION
             )
         )
+        return out
+    }
+
+    /**
+     * Integrates a GPS-free Wi-Fi/Cellular radio fingerprint station match into the active
+     * line/direction topology tracker (so underground rides & interchange switches stay tracked
+     * even with 0 locked satellites).
+     */
+    fun onRadioStationMatch(
+        stationId: String,
+        utcMs: Long,
+        elapsedNs: Long
+    ): List<DetectedStationEvent> {
+        if (network.stations[stationId] == null) return emptyList()
+        val out = mutableListOf<DetectedStationEvent>()
+        val prevId = lastStationId
+        val prevLine = activeLineCode
+        val stnLines = network.linesForStation(stationId)
+
+        if (prevId != null && prevId != stationId) {
+            val directOnCur = prevLine?.let { network.getEdge(it, prevId, stationId) }
+            if (directOnCur != null) {
+                inferredDirection = directOnCur.direction
+            } else {
+                val anyEdge = network.findConnectingEdgeAnyLine(prevId, stationId)
+                if (anyEdge != null) {
+                    if (prevLine != null && prevLine != anyEdge.lineCode) {
+                        out.add(buildLineSwitchEvent(prevLine, anyEdge.lineCode, prevId, utcMs, elapsedNs, "radio_interchange_line_switch"))
+                    }
+                    activeLineCode = anyEdge.lineCode
+                    inferredDirection = anyEdge.direction
+                } else {
+                    val anyPath = network.findShortestPathAnyLine(prevId, stationId)
+                    if (anyPath != null) {
+                        val (newLine, path) = anyPath
+                        if (prevLine != null && prevLine != newLine) {
+                            out.add(buildLineSwitchEvent(prevLine, newLine, prevId, utcMs, elapsedNs, "radio_interchange_line_switch"))
+                        }
+                        activeLineCode = newLine
+                        inferredDirection = network.getEdge(newLine, path[0], path[1])?.direction
+                    } else if (stnLines.size == 1 && stnLines.first() != prevLine) {
+                        val newLine = stnLines.first()
+                        if (prevLine != null) {
+                            out.add(buildLineSwitchEvent(prevLine, newLine, stationId, utcMs, elapsedNs, "radio_disjoint_line_switch"))
+                        }
+                        activeLineCode = newLine
+                        inferredDirection = null
+                    }
+                }
+            }
+        } else if (activeLineCode == null && stnLines.size == 1) {
+            activeLineCode = stnLines.first()
+        }
+
+        lastStationId = stationId
         return out
     }
 

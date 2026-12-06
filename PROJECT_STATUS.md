@@ -4,11 +4,17 @@
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-Multi-ride Stage A & Stage B field trials on Samsung `SM-A326B` (`2026-12-05`, 5 trials / `177 MB` / `1.22M` 50 Hz IMU samples, `0` drops) analyzed `[Independently Verified]`; Power Saving Mode disabled (`GPS_DISABLED_WHEN_SCREEN_OFF` → `NO_CHANGE`); `org.pmis.app` upgraded to **v0.4.0** (`GnssStatus` satellite diagnostics, hardware `TYPE_STEP_DETECTOR`, live & post-ride IMU summaries with Per-Segment Run & Dwell Table, and `gps_passage_v1.2.0` `AUTO` multi-line switching + manual station override).
+PMIS **v0.5.0** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): full **GPS-free MRT tracking stack** combining Passive Wi-Fi BSSID scanning (`WifiScanCollector`, scan throttle disabled), Cellular `CellInfo` tower logging (`CellSignalCollector`, verified live with expired SIM card in 900 MHz LTE emergency-camp mode), self-learning offline station radio fingerprinting (`radio_fp_v1.0.0` with automatic mobile-hotspot rejection), walking-filtered `imu_dwell_v2.1.0`, SQLite schema `v2.0.0` safe migration, and all **145 currently completed operational Singapore MRT stations** (`0` validation errors).
 
 ## Completed Work
 - **Repository & Governance:** Initialized Git repo (`main`), Apache-2.0 `LICENSE`, `AGENTS.md`, `DECISIONS.md` (ADR-001 through ADR-010), `ROADMAP.md`, `KNOWN_ISSUES.md` (KI-001 through KI-009), `CHANGELOG.md`, `.gitignore`.
 - **Portable Android Toolchain:** Installed Temurin JDK `17.0.21.1+2`, Android SDK `platforms;android-35` + `build-tools;35.0.0` + `platform-tools` (`adb`), and Gradle `8.10.2` under `%USERPROFILE%\Android\toolchain\`.
+- **PMIS v0.5.0 GPS-Free Radio & IMU Upgrade (Android + Python):**
+  - **Passive Wi-Fi BSSID Scanner (`WifiScanCollector`):** Scans nearby APs every `12 s` (works with Wi-Fi OFF via `wifi_scan_always_enabled`; `wifi_scan_throttle_enabled = 0` applied on `SM-A326B`), stores raw rows in `wifi_observations` and exports `*_wifi.csv`.
+  - **Cellular Tower Logger (`CellSignalCollector`):** Polls `TelephonyManager.requestCellInfoUpdate` every `5 s` (fallback `allCellInfo`), stores LTE/NR/WCDMA/GSM `CI`, `PCI`, `TAC`, `EARFCN`, `RSRP`, `RSRQ`, `TA` in `cell_observations` and exports `*_cell.csv` — verified live on `SM-A326B` with expired SIM (`MCC 525-10`, LTE Band 8).
+  - **Self-Learning Station Fingerprinter (`radio_fp_v1.0.0`):** Automatically learns stationary Wi-Fi APs & Cell towers at GPS-anchored, boarding, or manually confirmed stations; auto-flags moving commuter hotspots seen across ≥ 2 stations; matches stations offline without GPS and triggers automatic interchange `line_switch`.
+  - **Walking-Filtered `imu_dwell_v2.1.0`:** Excludes `WALKING / TRANSFER` seconds (`step_detector` or `meanMag >= 1.15 m/s²`) from the 240 s adaptive baseline in both Kotlin and Python.
+  - **SQLite `v2.0.0` Safe Migration & UX:** Non-destructive `onUpgrade(1 -> 2)` preserving existing recordings; track-sequence station picker across all `145` operational MRT stations + 1-tap `Confirm Next: <Station>` button + live Wi-Fi/Cellular/Radio Map status lines.
 - **PMIS v0.4.0 Feature Upgrade (Android + Python):**
   - **Raw Satellite Status (`GnssStatus.Callback`):** Live used/visible satellites & `CN0 dB-Hz` readout (`tunnel / no sky` vs `locking` vs `OK`) + telemetry logging.
   - **Hardware Step Detector (`TYPE_STEP_DETECTOR`):** Ultra-low-power walking/transfer detection (`ACTIVITY_RECOGNITION`), integrated into `ImuStopDetector` to classify `WALKING / TRANSFER` and prevent false train stops while walking.
@@ -27,15 +33,15 @@ Multi-ride Stage A & Stage B field trials on Samsung `SM-A326B` (`2026-12-05`, 5
 - **Official Singapore MRT Reference Database & Python Core:** Built & validated `150` canonical MRT stations (`145` operational) and `336` directional edges (`0` errors).
 
 ## Pending / Physical Verification Needed
-- **Stage A Verification Ride (v0.3.0 with Power Saving OFF):** Confirm continuous 1 Hz screen-off GPS on an above-ground EWL ride + live `imu_dwell_v2.0.0` stop separation.
-- **Phase 12 Underground Station Sequence Matcher (HMM/DP):** Use the backed-up `Dec 5` TEL tunnel & 41-min Night EWL recordings to map `imu_dwell_v2.0.0` stops onto exact underground station IDs automatically.
+- **Stage C GPS-Free Radio Fingerprint Ride (`v0.5.0` on `SM-A326B`):** Record a real EWL/TEL ride with the expired SIM inserted + Wi-Fi scanning enabled, tap `Confirm Next` once per stop on ride #1 to seed the offline Wi-Fi/Cell station map, then verify zero-touch automatic station matching on ride #2 with `0` GPS satellites.
+- **Post-Dec 26, 2026 MRT Update:** Once TEL5 (`TE30 Bedok South`, `TE31/DT37 Sungei Bedok`) and DTL3e (`DT36 Xilin`) open on `2026-12-26`, re-import the updated LTA shapefile.
 - **OnePlus Nord 4 (`CPH2663`)** USB ADB hardware audit & APK installation.
 - First-time Termux package installation (`pkg update && pkg upgrade && pkg install python git sqlite openssh termux-api`).
 
 ## Required User Actions
-1. **Before riding:** Verify PMIS shows **`Screen-off GPS: READY (All-the-time location + Unrestricted battery + Power Saving OFF)`** and give GPS ~30–60 s outdoors if Airplane Mode is ON (no A-GPS) before entering a train/tunnel.
-2. Safe to delete the 5 old trials from the phone — full backups are stored locally in `data/field_recordings/sm_a326b_trials_20261206/` (gitignored).
+1. **Before riding:** Leave the expired SIM card inserted (Airplane Mode OFF so LTE radio camps passively), keep Power Saving OFF, and select your boarding station (or tap `Confirm Next` as stops arrive on your first pass to train the offline Wi-Fi + Cell radio map).
+2. All `145` currently completed operational Singapore MRT stations (EWL, NSL, NEL incl. `NE18`, CCL incl. `CCL6`, DTL incl. `DT4`, TEL incl. `TEL4`) are bundled offline inside the app.
 
 ## Immediate Next Steps
-1. Verify continuous screen-off GPS on the next v0.3.0 EWL ride (with Power Saving OFF).
-2. Build Phase 12 underground station sequence matcher using the saved TEL & EWL tunnel IMU datasets.
+1. Test `v0.5.0` on a live MRT ride to collect real station Wi-Fi BSSID + LTE CellInfo fingerprints.
+2. Build Phase 12 offline HMM/DP sequence matcher fusing `imu_dwell_v2.1.0` + `radio_fp_v1.0.0` across multi-ride logs.

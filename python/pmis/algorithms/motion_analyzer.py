@@ -162,7 +162,7 @@ def analyze_motion_segments(motion_rows: list[dict[str, Any]], config: MotionCon
     }
 
 
-IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.0.0"
+IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.1.0"
 
 
 @dataclass(frozen=True)
@@ -184,11 +184,17 @@ class ImuDwellConfig:
     min_dwell_s: float = 10.0
     merge_gap_s: float = 35.0
     lpf_gravity_alpha: float = 0.92
+    walking_accel_fallback_mps2: float = 1.15
 
 
-def _adaptive_thresholds(smooth: list[float], idx: int, cfg: ImuDwellConfig) -> tuple[float, float]:
+def _adaptive_thresholds(
+    smooth: list[float],
+    walking_flags: list[bool],
+    idx: int,
+    cfg: ImuDwellConfig,
+) -> tuple[float, float]:
     w_lo = max(0, idx - cfg.baseline_window_s + 1)
-    win = sorted(smooth[w_lo : idx + 1])
+    win = sorted(smooth[k] for k in range(w_lo, idx + 1) if not walking_flags[k])
     n = len(win)
     if n < cfg.warmup_s:
         return cfg.warmup_enter_mps2, cfg.warmup_exit_mps2
@@ -209,10 +215,13 @@ def detect_imu_dwells(
 ) -> dict[str, Any]:
     """Detect MRT station dwell windows from 50 Hz linear_acceleration (or LPF accelerometer).
 
-    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v2.0.0), calibrated across 4 real SM-A326B rides.
+    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v2.1.0), calibrated across real SM-A326B rides.
+    Excludes WALKING/TRANSFER seconds (from hardware step_detector or high-accel fallback) from
+    the trailing 240 s adaptive baseline so pre-boarding platform walks do not mask the first stop.
     """
     cfg = config or ImuDwellConfig()
     lin_rows = [r for r in motion_rows if r.get("sensor_type") == "linear_acceleration"]
+    step_ns = sorted(int(r["elapsed_realtime_ns"]) for r in motion_rows if r.get("sensor_type") == "step_detector")
     use_linear = bool(lin_rows)
     src = lin_rows if use_linear else [r for r in motion_rows if r.get("sensor_type") == "accelerometer"]
     if len(src) < 25:
@@ -279,21 +288,35 @@ def detect_imu_dwells(
 
     half = cfg.median_window_s // 2
     smooth: list[float] = []
+    walking_flags: list[bool] = []
+    step_ptr = 0
     for i in range(len(buckets)):
         lo = max(0, i - half)
         hi = min(len(buckets), i + half + 1)
         vals = sorted(buckets[k]["mean_mag"] for k in range(lo, hi))
         smooth.append(vals[len(vals) // 2])
 
+        end_ns = buckets[i]["end_elapsed_ns"]
+        while step_ptr < len(step_ns) and step_ns[step_ptr] < end_ns - 5_000_000_000:
+            step_ptr += 1
+        steps_in_win = 0
+        k_ptr = step_ptr
+        while k_ptr < len(step_ns) and step_ns[k_ptr] <= end_ns:
+            steps_in_win += 1
+            k_ptr += 1
+        is_walk = steps_in_win >= 2 or buckets[i]["mean_mag"] >= cfg.walking_accel_fallback_mps2
+        walking_flags.append(is_walk)
+
     raw_dwells: list[tuple[int, int]] = []
     in_dwell = False
     d_start = 0
     for i, val in enumerate(smooth):
-        enter_th, exit_th = _adaptive_thresholds(smooth, i, cfg)
-        if not in_dwell and val <= enter_th:
+        enter_th, exit_th = _adaptive_thresholds(smooth, walking_flags, i, cfg)
+        walking_now = walking_flags[i]
+        if not in_dwell and not walking_now and val <= enter_th:
             in_dwell = True
             d_start = i
-        elif in_dwell and val > exit_th:
+        elif in_dwell and (walking_now or val > exit_th):
             end_i = i - 1
             if end_i >= d_start:
                 dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9

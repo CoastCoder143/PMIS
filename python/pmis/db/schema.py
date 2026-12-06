@@ -1,8 +1,8 @@
-"""SQLite schema definition for PMIS (all 21 Section 15 tables)."""
+"""SQLite schema definition for PMIS (25 tables: core 21 + Wi-Fi/Cell radio observations & station fingerprints)."""
 
 from __future__ import annotations
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "2.0.0"
 
 PMIS_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -214,6 +214,71 @@ CREATE TABLE IF NOT EXISTS network_observations (
     FOREIGN KEY (journey_id) REFERENCES journeys(journey_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS wifi_observations (
+    wifi_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    journey_id TEXT NOT NULL,
+    utc_epoch_ms INTEGER NOT NULL,
+    elapsed_realtime_ns INTEGER NOT NULL,
+    bssid TEXT NOT NULL,
+    ssid TEXT,
+    rssi_dbm INTEGER NOT NULL,
+    frequency_mhz INTEGER,
+    channel_width_mhz INTEGER,
+    FOREIGN KEY (journey_id) REFERENCES journeys(journey_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS cell_observations (
+    cell_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    journey_id TEXT NOT NULL,
+    utc_epoch_ms INTEGER NOT NULL,
+    elapsed_realtime_ns INTEGER NOT NULL,
+    radio_type TEXT NOT NULL,
+    is_registered INTEGER NOT NULL DEFAULT 0,
+    mcc TEXT,
+    mnc TEXT,
+    ci INTEGER,
+    pci INTEGER,
+    tac INTEGER,
+    earfcn INTEGER,
+    rsrp_dbm INTEGER,
+    rsrq_db INTEGER,
+    rssnr_db INTEGER,
+    rssi_dbm INTEGER,
+    timing_advance INTEGER,
+    FOREIGN KEY (journey_id) REFERENCES journeys(journey_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS station_wifi_fingerprints (
+    bssid TEXT NOT NULL,
+    station_id TEXT NOT NULL,
+    ssid TEXT,
+    sample_count INTEGER NOT NULL DEFAULT 1,
+    avg_rssi_dbm REAL NOT NULL,
+    max_rssi_dbm INTEGER NOT NULL,
+    first_seen_utc_ms INTEGER NOT NULL,
+    last_seen_utc_ms INTEGER NOT NULL,
+    is_mobile_hotspot INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (bssid, station_id)
+);
+
+CREATE TABLE IF NOT EXISTS station_cell_fingerprints (
+    cell_key TEXT NOT NULL,
+    station_id TEXT NOT NULL,
+    radio_type TEXT NOT NULL,
+    mcc TEXT,
+    mnc TEXT,
+    ci INTEGER,
+    pci INTEGER,
+    tac INTEGER,
+    earfcn INTEGER,
+    sample_count INTEGER NOT NULL DEFAULT 1,
+    avg_rsrp_dbm REAL NOT NULL,
+    max_rsrp_dbm INTEGER NOT NULL,
+    first_seen_utc_ms INTEGER NOT NULL,
+    last_seen_utc_ms INTEGER NOT NULL,
+    PRIMARY KEY (cell_key, station_id)
+);
+
 CREATE TABLE IF NOT EXISTS system_telemetry (
     telemetry_id INTEGER PRIMARY KEY AUTOINCREMENT,
     journey_id TEXT NOT NULL,
@@ -314,6 +379,10 @@ CREATE TABLE IF NOT EXISTS data_quality_flags (
 
 CREATE INDEX IF NOT EXISTS idx_loc_journey_time ON location_observations(journey_id, elapsed_realtime_ns);
 CREATE INDEX IF NOT EXISTS idx_motion_journey_time ON motion_observations(journey_id, elapsed_realtime_ns);
+CREATE INDEX IF NOT EXISTS idx_wifi_journey_time ON wifi_observations(journey_id, elapsed_realtime_ns);
+CREATE INDEX IF NOT EXISTS idx_cell_journey_time ON cell_observations(journey_id, elapsed_realtime_ns);
+CREATE INDEX IF NOT EXISTS idx_wifi_fp_bssid ON station_wifi_fingerprints(bssid);
+CREATE INDEX IF NOT EXISTS idx_cell_fp_key ON station_cell_fingerprints(cell_key);
 CREATE INDEX IF NOT EXISTS idx_events_journey_alg ON detected_events(journey_id, algorithm_version, event_elapsed_ns);
 CREATE INDEX IF NOT EXISTS idx_seg_journey_alg ON segment_measurements(journey_id, algorithm_version);
 CREATE INDEX IF NOT EXISTS idx_flags_journey ON data_quality_flags(journey_id);

@@ -4,20 +4,24 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import org.pmis.core.CellFingerprintEntry
+import org.pmis.core.CellObservation
 import org.pmis.core.DetectedStationEvent
 import org.pmis.core.LocationSample
 import org.pmis.core.MotionSample
+import org.pmis.core.WifiFingerprintEntry
+import org.pmis.core.WifiObservation
 import java.time.Instant
 
 /**
- * Local SQLite WAL persistence matching PMIS desktop schema (schema_version 1.0.0).
+ * Local SQLite WAL persistence matching PMIS desktop schema (schema_version 2.0.0).
  */
 class PmisDatabaseHelper(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
 
     companion object {
         const val DB_NAME = "pmis_local.pmis.sqlite"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -175,10 +179,101 @@ class PmisDatabaseHelper(context: Context) :
             "INSERT OR IGNORE INTO schema_version VALUES ('1.0.0', ?, 'Android MVP schema');",
             arrayOf(Instant.now().toString())
         )
+        createRadioTablesV2(db)
+    }
+
+    private fun createRadioTablesV2(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS wifi_observations (
+                wifi_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                journey_id TEXT NOT NULL,
+                utc_epoch_ms INTEGER NOT NULL,
+                elapsed_realtime_ns INTEGER NOT NULL,
+                bssid TEXT NOT NULL,
+                ssid TEXT,
+                rssi_dbm INTEGER NOT NULL,
+                frequency_mhz INTEGER,
+                channel_width_mhz INTEGER,
+                FOREIGN KEY (journey_id) REFERENCES journeys(journey_id) ON DELETE CASCADE
+            );
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS cell_observations (
+                cell_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                journey_id TEXT NOT NULL,
+                utc_epoch_ms INTEGER NOT NULL,
+                elapsed_realtime_ns INTEGER NOT NULL,
+                radio_type TEXT NOT NULL,
+                is_registered INTEGER NOT NULL DEFAULT 0,
+                mcc TEXT,
+                mnc TEXT,
+                ci INTEGER,
+                pci INTEGER,
+                tac INTEGER,
+                earfcn INTEGER,
+                rsrp_dbm INTEGER,
+                rsrq_db INTEGER,
+                rssnr_db INTEGER,
+                rssi_dbm INTEGER,
+                timing_advance INTEGER,
+                FOREIGN KEY (journey_id) REFERENCES journeys(journey_id) ON DELETE CASCADE
+            );
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS station_wifi_fingerprints (
+                bssid TEXT NOT NULL,
+                station_id TEXT NOT NULL,
+                ssid TEXT,
+                sample_count INTEGER NOT NULL DEFAULT 1,
+                avg_rssi_dbm REAL NOT NULL,
+                max_rssi_dbm INTEGER NOT NULL,
+                first_seen_utc_ms INTEGER NOT NULL,
+                last_seen_utc_ms INTEGER NOT NULL,
+                is_mobile_hotspot INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (bssid, station_id)
+            );
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS station_cell_fingerprints (
+                cell_key TEXT NOT NULL,
+                station_id TEXT NOT NULL,
+                radio_type TEXT NOT NULL,
+                mcc TEXT,
+                mnc TEXT,
+                ci INTEGER,
+                pci INTEGER,
+                tac INTEGER,
+                earfcn INTEGER,
+                sample_count INTEGER NOT NULL DEFAULT 1,
+                avg_rsrp_dbm REAL NOT NULL,
+                max_rsrp_dbm INTEGER NOT NULL,
+                first_seen_utc_ms INTEGER NOT NULL,
+                last_seen_utc_ms INTEGER NOT NULL,
+                PRIMARY KEY (cell_key, station_id)
+            );
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_wifi_j_t ON wifi_observations(journey_id, elapsed_realtime_ns);")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cell_j_t ON cell_observations(journey_id, elapsed_realtime_ns);")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_wifi_fp_bssid ON station_wifi_fingerprints(bssid);")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cell_fp_key ON station_cell_fingerprints(cell_key);")
+        db.execSQL(
+            "INSERT OR IGNORE INTO schema_version VALUES ('2.0.0', ?, 'Added passive Wi-Fi, Cellular CellInfo, and self-learning station fingerprint tables');",
+            arrayOf(Instant.now().toString())
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Explicit future migrations go here without dropping user observations.
+        if (oldVersion < 2) {
+            createRadioTablesV2(db)
+        }
     }
 
     fun ensureDeviceRegistered(
@@ -395,12 +490,236 @@ class PmisDatabaseHelper(context: Context) :
         writableDatabase.delete("journeys", "journey_id = ?", arrayOf(journeyId))
     }
 
+    fun insertWifiBatch(journeyId: String, samples: List<WifiObservation>) {
+        if (samples.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (w in samples) {
+                val cv = ContentValues().apply {
+                    put("journey_id", journeyId)
+                    put("utc_epoch_ms", w.utcEpochMs)
+                    put("elapsed_realtime_ns", w.elapsedRealtimeNs)
+                    put("bssid", w.bssid)
+                    w.ssid?.let { put("ssid", it) }
+                    put("rssi_dbm", w.rssiDbm)
+                    w.frequencyMhz?.let { put("frequency_mhz", it) }
+                    w.channelWidthMhz?.let { put("channel_width_mhz", it) }
+                }
+                db.insert("wifi_observations", null, cv)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun insertCellBatch(journeyId: String, samples: List<CellObservation>) {
+        if (samples.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (c in samples) {
+                val cv = ContentValues().apply {
+                    put("journey_id", journeyId)
+                    put("utc_epoch_ms", c.utcEpochMs)
+                    put("elapsed_realtime_ns", c.elapsedRealtimeNs)
+                    put("radio_type", c.radioType)
+                    put("is_registered", if (c.isRegistered) 1 else 0)
+                    c.mcc?.let { put("mcc", it) }
+                    c.mnc?.let { put("mnc", it) }
+                    c.ci?.let { put("ci", it) }
+                    c.pci?.let { put("pci", it) }
+                    c.tac?.let { put("tac", it) }
+                    c.earfcn?.let { put("earfcn", it) }
+                    c.rsrpDbm?.let { put("rsrp_dbm", it) }
+                    c.rsrqDb?.let { put("rsrq_db", it) }
+                    c.rssnrDb?.let { put("rssnr_db", it) }
+                    c.rssiDbm?.let { put("rssi_dbm", it) }
+                    c.timingAdvance?.let { put("timing_advance", it) }
+                }
+                db.insert("cell_observations", null, cv)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun upsertWifiFingerprints(stationId: String, observations: List<WifiObservation>) {
+        if (observations.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val byBssid = observations.groupBy { it.bssid }
+            for ((bssid, obsList) in byBssid) {
+                val ssid = obsList.firstNotNullOfOrNull { it.ssid?.takeIf { s -> s.isNotBlank() } }
+                val batchAvg = obsList.map { it.rssiDbm }.average()
+                val batchMax = obsList.maxOf { it.rssiDbm }
+                val nowUtc = obsList.maxOf { it.utcEpochMs }
+
+                var existingCount = 0
+                var existingAvg = 0.0
+                var existingMax = -120
+                var existingFirst = nowUtc
+                var existingHotspot = 0
+                db.rawQuery(
+                    "SELECT sample_count, avg_rssi_dbm, max_rssi_dbm, first_seen_utc_ms, is_mobile_hotspot FROM station_wifi_fingerprints WHERE bssid = ? AND station_id = ?",
+                    arrayOf(bssid, stationId)
+                ).use { cur ->
+                    if (cur.moveToFirst()) {
+                        existingCount = cur.getInt(0)
+                        existingAvg = cur.getDouble(1)
+                        existingMax = cur.getInt(2)
+                        existingFirst = cur.getLong(3)
+                        existingHotspot = cur.getInt(4)
+                    }
+                }
+                val newCount = existingCount + 1
+                val newAvg = if (existingCount == 0) batchAvg else ((existingAvg * existingCount) + batchAvg) / newCount
+                val newMax = maxOf(existingMax, batchMax)
+                val cv = ContentValues().apply {
+                    put("bssid", bssid)
+                    put("station_id", stationId)
+                    ssid?.let { put("ssid", it) }
+                    put("sample_count", newCount)
+                    put("avg_rssi_dbm", newAvg)
+                    put("max_rssi_dbm", newMax)
+                    put("first_seen_utc_ms", existingFirst)
+                    put("last_seen_utc_ms", nowUtc)
+                    put("is_mobile_hotspot", existingHotspot)
+                }
+                db.insertWithOnConflict("station_wifi_fingerprints", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+
+                // Auto-flag BSSIDs seen across multiple distinct stations as mobile hotspots / train APs
+                db.rawQuery(
+                    "SELECT COUNT(DISTINCT station_id) FROM station_wifi_fingerprints WHERE bssid = ?",
+                    arrayOf(bssid)
+                ).use { cur ->
+                    if (cur.moveToFirst() && cur.getInt(0) >= 2) {
+                        val flag = ContentValues().apply { put("is_mobile_hotspot", 1) }
+                        db.update("station_wifi_fingerprints", flag, "bssid = ?", arrayOf(bssid))
+                    }
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun upsertCellFingerprints(stationId: String, observations: List<CellObservation>) {
+        if (observations.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val keyed = observations.mapNotNull { obs ->
+                val key = obs.canonicalCellKey() ?: return@mapNotNull null
+                key to obs
+            }.groupBy({ it.first }, { it.second })
+
+            for ((cellKey, obsList) in keyed) {
+                val rep = obsList.first()
+                val rsrps = obsList.mapNotNull { it.rsrpDbm ?: it.rssiDbm }
+                val batchAvg = if (rsrps.isNotEmpty()) rsrps.average() else -110.0
+                val batchMax = rsrps.maxOrNull() ?: -110
+                val nowUtc = obsList.maxOf { it.utcEpochMs }
+
+                var existingCount = 0
+                var existingAvg = 0.0
+                var existingMax = -140
+                var existingFirst = nowUtc
+                db.rawQuery(
+                    "SELECT sample_count, avg_rsrp_dbm, max_rsrp_dbm, first_seen_utc_ms FROM station_cell_fingerprints WHERE cell_key = ? AND station_id = ?",
+                    arrayOf(cellKey, stationId)
+                ).use { cur ->
+                    if (cur.moveToFirst()) {
+                        existingCount = cur.getInt(0)
+                        existingAvg = cur.getDouble(1)
+                        existingMax = cur.getInt(2)
+                        existingFirst = cur.getLong(3)
+                    }
+                }
+                val newCount = existingCount + 1
+                val newAvg = if (existingCount == 0) batchAvg else ((existingAvg * existingCount) + batchAvg) / newCount
+                val newMax = maxOf(existingMax, batchMax)
+                val cv = ContentValues().apply {
+                    put("cell_key", cellKey)
+                    put("station_id", stationId)
+                    put("radio_type", rep.radioType)
+                    rep.mcc?.let { put("mcc", it) }
+                    rep.mnc?.let { put("mnc", it) }
+                    rep.ci?.let { put("ci", it) }
+                    rep.pci?.let { put("pci", it) }
+                    rep.tac?.let { put("tac", it) }
+                    rep.earfcn?.let { put("earfcn", it) }
+                    put("sample_count", newCount)
+                    put("avg_rsrp_dbm", newAvg)
+                    put("max_rsrp_dbm", newMax)
+                    put("first_seen_utc_ms", existingFirst)
+                    put("last_seen_utc_ms", nowUtc)
+                }
+                db.insertWithOnConflict("station_cell_fingerprints", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun loadWifiFingerprints(): List<WifiFingerprintEntry> {
+        val out = mutableListOf<WifiFingerprintEntry>()
+        readableDatabase.rawQuery(
+            "SELECT bssid, station_id, ssid, sample_count, avg_rssi_dbm, max_rssi_dbm, is_mobile_hotspot FROM station_wifi_fingerprints",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    WifiFingerprintEntry(
+                        bssid = c.getString(0),
+                        stationId = c.getString(1),
+                        ssid = if (c.isNull(2)) null else c.getString(2),
+                        sampleCount = c.getInt(3),
+                        avgRssiDbm = c.getDouble(4),
+                        maxRssiDbm = c.getInt(5),
+                        isMobileHotspot = c.getInt(6) != 0
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun loadCellFingerprints(): List<CellFingerprintEntry> {
+        val out = mutableListOf<CellFingerprintEntry>()
+        readableDatabase.rawQuery(
+            "SELECT cell_key, station_id, radio_type, sample_count, avg_rsrp_dbm, max_rsrp_dbm FROM station_cell_fingerprints",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    CellFingerprintEntry(
+                        cellKey = c.getString(0),
+                        stationId = c.getString(1),
+                        radioType = c.getString(2),
+                        sampleCount = c.getInt(3),
+                        avgRsrpDbm = c.getDouble(4),
+                        maxRsrpDbm = c.getInt(5)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
     fun deleteAllData() {
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("journeys", null, null)
             db.delete("devices", null, null)
+            db.delete("station_wifi_fingerprints", null, null)
+            db.delete("station_cell_fingerprints", null, null)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

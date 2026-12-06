@@ -358,6 +358,66 @@ class PmisStore:
             )
         return len(rows)
 
+    def add_wifi_observations(self, journey_id: str, observations: Iterable[dict[str, Any]]) -> int:
+        rows = [
+            (
+                journey_id,
+                o["utc_epoch_ms"],
+                o["elapsed_realtime_ns"],
+                o["bssid"].lower(),
+                o.get("ssid"),
+                o["rssi_dbm"],
+                o.get("frequency_mhz"),
+                o.get("channel_width_mhz"),
+            )
+            for o in observations
+        ]
+        with self.conn:
+            self.conn.executemany(
+                """
+                INSERT INTO wifi_observations (
+                    journey_id, utc_epoch_ms, elapsed_realtime_ns, bssid, ssid,
+                    rssi_dbm, frequency_mhz, channel_width_mhz
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
+
+    def add_cell_observations(self, journey_id: str, observations: Iterable[dict[str, Any]]) -> int:
+        rows = [
+            (
+                journey_id,
+                o["utc_epoch_ms"],
+                o["elapsed_realtime_ns"],
+                o["radio_type"],
+                int(o.get("is_registered", False)),
+                o.get("mcc"),
+                o.get("mnc"),
+                o.get("ci"),
+                o.get("pci"),
+                o.get("tac"),
+                o.get("earfcn"),
+                o.get("rsrp_dbm"),
+                o.get("rsrq_db"),
+                o.get("rssnr_db"),
+                o.get("rssi_dbm"),
+                o.get("timing_advance"),
+            )
+            for o in observations
+        ]
+        with self.conn:
+            self.conn.executemany(
+                """
+                INSERT INTO cell_observations (
+                    journey_id, utc_epoch_ms, elapsed_realtime_ns, radio_type, is_registered,
+                    mcc, mnc, ci, pci, tac, earfcn, rsrp_dbm, rsrq_db, rssnr_db, rssi_dbm, timing_advance
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
+
     def add_system_telemetry(self, journey_id: str, rows_in: Iterable[dict[str, Any]]) -> int:
         rows = [
             (
@@ -615,6 +675,20 @@ class PmisStore:
             ).fetchall()
         return [dict(r) for r in rows]
 
+    def get_wifi_observations(self, journey_id: str) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT * FROM wifi_observations WHERE journey_id = ? ORDER BY elapsed_realtime_ns ASC",
+            (journey_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_cell_observations(self, journey_id: str) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT * FROM cell_observations WHERE journey_id = ? ORDER BY elapsed_realtime_ns ASC",
+            (journey_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
     def delete_journey(self, journey_id: str) -> None:
         """Delete an individual journey and all cascading raw/derived rows."""
         with self.conn:
@@ -628,3 +702,5 @@ class PmisStore:
             self.conn.execute("DELETE FROM device_capabilities")
             self.conn.execute("DELETE FROM sensor_definitions")
             self.conn.execute("DELETE FROM devices")
+            self.conn.execute("DELETE FROM station_wifi_fingerprints")
+            self.conn.execute("DELETE FROM station_cell_fingerprints")

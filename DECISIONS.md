@@ -78,3 +78,17 @@
   3. Compute live and post-ride summaries (`Motion State`, `Ride Roughness RMS`, `Magnetic Traction Load µT`, `Steps`, and a monospace `Per-Segment Run & Dwell Table`) directly from the existing SQLite observations without extra storage.
   4. Upgrade `GpsStationPassageDetector` and `gps_station_detector.py` to `gps_passage_v1.2.0` supporting `AUTO` multi-line detection, automatic interchange `line_switch` events, and live `onManualStationOverride()` when the user confirms a station mid-ride.
 - **Consequences:** Zero Play Services, zero schema migration needed (`schema_version` stays `1.0.0`), backward-compatible with all existing SQLite recordings.
+
+## ADR-011: GPS-Free Passive Wi-Fi + Cellular Tower Logging, Self-Learning Radio Fingerprinting (`radio_fp_v1.0.0`), & Walking-Filtered `imu_dwell_v2.1.0` (`v0.5.0`)
+- **Status:** Accepted (2026-12-06)
+- **Context:** Field trial on Samsung `SM-A326B` (`2026-12-06`, EWL `EW26 Lakeside → EW18 Redhill`, `63 MB` SQLite) revealed two critical real-world facts `[Independently Verified]`:
+  1. On Lakeside's open platform, GPS locked `28–31/49` satellites (`35.8 dB-Hz`, `516` fixes); the instant the user boarded the metallic MRT carriage (`12:07:15`), locked satellites collapsed to `0/46` for the entire 19-minute above-ground viaduct ride. Modern MRT carriages heavily attenuate `1.575 GHz` L1 GNSS.
+  2. Two zero-cost, offline radio signals work inside MRT carriages and tunnels on `SM-A326B` `[Independently Verified]`: (a) passive Wi-Fi BSSID scanning (`WifiManager` with `wifi_scan_always_enabled=1` + `wifi_scan_throttle_enabled=0`) detects 19+ nearby APs even with Wi-Fi OFF; (b) inserting an expired SIM card (`gsm.sim.state=LOADED,ABSENT`, `emergencyOnly=true`) unlocks `TelephonyManager` `CellInfoLte` on 900 MHz LTE Band 8 (`MCC 525`, `CI`, `PCI`, `TAC`, `EARFCN`, `RSRP`, `RSRQ`) with zero mobile plan.
+  3. Pre-boarding platform walking (`330` steps, `roughness = 1.2–1.6 m/s²`) remained inside `imu_dwell_v2.0.0`'s 240 s trailing baseline after boarding.
+- **Decision:**
+  1. Upgrade SQLite schema safely to `DB_VERSION = 2` / `schema_version = 2.0.0` (additive migration preserving all existing user recordings) with 4 new tables: `wifi_observations`, `cell_observations`, `station_wifi_fingerprints`, and `station_cell_fingerprints`.
+  2. Add pure-AOSP `WifiScanCollector` (12 s passive scan cadence) and `CellSignalCollector` (5 s `TelephonyManager.requestCellInfoUpdate` with `allCellInfo` fallback, supporting active or expired SIMs).
+  3. Add offline `RadioStationFingerprinter` (`radio_fp_v1.0.0`) in Kotlin & Python: learns station Wi-Fi APs & Cell towers on any GPS arrival, manual confirmation, or boarding anchor; automatically flags & excludes moving hotspots/train APs seen across ≥ 2 distinct stations; emits `radio_station_match` events and drives automatic interchange `line_switch` even at `0` GPS satellites.
+  4. Upgrade `ImuStopDetector` & `motion_analyzer.py` to `imu_dwell_v2.1.0`: exclude `WALKING / TRANSFER` seconds (`step_detector` or `meanMag >= 1.15 m/s²`) from the trailing 240 s adaptive quantile baseline.
+  5. Improve `MrtRecordingActivity` with natural/track-sequence station sorting across all `145` completed operational Singapore MRT stations and a 1-tap `Confirm Next: <Station>` button for effortless ride-1 radio map training.
+- **Consequences:** Enables 100% offline, GPS-free MRT station identification and self-improving local radio maps on both viaducts and underground lines with zero Play Services and zero mobile plan cost.

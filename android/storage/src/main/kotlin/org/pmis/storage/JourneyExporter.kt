@@ -92,6 +92,40 @@ $gpxPoints  </trkseg></trk>
         evCsv.writeText(evSb.toString(), Charsets.UTF_8)
         files.add(evCsv)
 
+        // 2b. Passive Wi-Fi observations CSV
+        val wifiCsv = File(exportDir, "${journeyId}_wifi.csv")
+        val wifiSb = StringBuilder("utc_epoch_ms,elapsed_realtime_ns,bssid,ssid,rssi_dbm,frequency_mhz,channel_width_mhz\n")
+        db.rawQuery(
+            "SELECT utc_epoch_ms, elapsed_realtime_ns, bssid, ssid, rssi_dbm, frequency_mhz, channel_width_mhz FROM wifi_observations WHERE journey_id = ? ORDER BY elapsed_realtime_ns ASC",
+            arrayOf(journeyId)
+        ).use { c ->
+            while (c.moveToNext()) {
+                val ssidClean = (if (c.isNull(3)) "" else c.getString(3)).replace(",", ";").replace("\n", " ")
+                val freq = if (c.isNull(5)) "" else c.getInt(5).toString()
+                val bw = if (c.isNull(6)) "" else c.getInt(6).toString()
+                wifiSb.append("${c.getLong(0)},${c.getLong(1)},${c.getString(2)},$ssidClean,${c.getInt(4)},$freq,$bw\n")
+            }
+        }
+        wifiCsv.writeText(wifiSb.toString(), Charsets.UTF_8)
+        files.add(wifiCsv)
+
+        // 2c. Cellular CellInfo observations CSV
+        val cellCsv = File(exportDir, "${journeyId}_cell.csv")
+        val cellSb = StringBuilder("utc_epoch_ms,elapsed_realtime_ns,radio_type,is_registered,mcc,mnc,ci,pci,tac,earfcn,rsrp_dbm,rsrq_db,rssnr_db,rssi_dbm,timing_advance\n")
+        db.rawQuery(
+            "SELECT utc_epoch_ms, elapsed_realtime_ns, radio_type, is_registered, mcc, mnc, ci, pci, tac, earfcn, rsrp_dbm, rsrq_db, rssnr_db, rssi_dbm, timing_advance FROM cell_observations WHERE journey_id = ? ORDER BY elapsed_realtime_ns ASC",
+            arrayOf(journeyId)
+        ).use { c ->
+            while (c.moveToNext()) {
+                fun opt(idx: Int): String = if (c.isNull(idx)) "" else c.getString(idx)
+                cellSb.append(
+                    "${c.getLong(0)},${c.getLong(1)},${c.getString(2)},${c.getInt(3)},${opt(4)},${opt(5)},${opt(6)},${opt(7)},${opt(8)},${opt(9)},${opt(10)},${opt(11)},${opt(12)},${opt(13)},${opt(14)}\n"
+                )
+            }
+        }
+        cellCsv.writeText(cellSb.toString(), Charsets.UTF_8)
+        files.add(cellCsv)
+
         // 3. SQLite snapshot copy
         val dbSrc = context.getDatabasePath(PmisDatabaseHelper.DB_NAME)
         if (dbSrc.exists()) {

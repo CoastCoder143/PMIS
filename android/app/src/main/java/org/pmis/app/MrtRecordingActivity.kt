@@ -8,10 +8,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
@@ -22,6 +25,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.pmis.collectors.MrtRecordingService
+import org.pmis.core.MrtStation
+import org.pmis.modules.mrt.MrtNetworkGraph
 import org.pmis.storage.MrtAssetRepository
 
 class MrtRecordingActivity : AppCompatActivity() {
@@ -32,10 +37,15 @@ class MrtRecordingActivity : AppCompatActivity() {
     private lateinit var cbCalibration: CheckBox
     private lateinit var btnStart: Button
     private lateinit var btnStop: Button
+    private lateinit var btnConfirmNext: Button
     private lateinit var btnScreenOffSetup: Button
     private lateinit var tvScreenOffHealth: TextView
     private lateinit var tvStatus: TextView
+    private lateinit var network: MrtNetworkGraph
     private var stationIds: List<String> = emptyList()
+    private var stationLabels: List<String> = emptyList()
+    private var currentNextStationId: String? = null
+    private var currentNextStationName: String? = null
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -76,12 +86,13 @@ class MrtRecordingActivity : AppCompatActivity() {
         cbCalibration = findViewById(R.id.cbCalibration)
         btnStart = findViewById(R.id.btnStartRecording)
         btnStop = findViewById(R.id.btnStopRecording)
+        btnConfirmNext = findViewById(R.id.btnConfirmNext)
         btnScreenOffSetup = findViewById(R.id.btnScreenOffSetup)
         tvScreenOffHealth = findViewById(R.id.tvScreenOffHealth)
         tvStatus = findViewById(R.id.tvRecordingStatus)
 
-        val net = MrtAssetRepository.loadNetwork(this)
-        val lines = listOf("AUTO (Multi-Line)") + net.lines.keys.sorted()
+        network = MrtAssetRepository.loadNetwork(this)
+        val lines = listOf("AUTO (Multi-Line)") + network.lines.keys.sorted()
         spinnerLine.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, lines)
         spinnerDirection.adapter = ArrayAdapter(
             this,
@@ -89,12 +100,13 @@ class MrtRecordingActivity : AppCompatActivity() {
             listOf("Auto-detect", "forward", "reverse")
         )
 
-        val operational = net.stations.values
-            .filter { it.operationalStatus == "operational" }
-            .sortedBy { it.stationId }
-        stationIds = listOf("") + operational.map { it.stationId }
-        val stationLabels = listOf("(Optional: Pick Station to Start / Confirm)") + operational.map { "${it.stationCodes} — ${it.stationName}" }
-        spinnerBoarding.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, stationLabels)
+        populateStationSpinner(lineSelection = "AUTO (Multi-Line)")
+        spinnerLine.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                populateStationSpinner(lines.getOrNull(position) ?: "AUTO (Multi-Line)")
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
         btnStart.setOnClickListener {
             if (!hasRequiredPermissions()) {
@@ -125,6 +137,16 @@ class MrtRecordingActivity : AppCompatActivity() {
             })
         }
 
+        btnConfirmNext.setOnClickListener {
+            val sid = currentNextStationId ?: return@setOnClickListener
+            val sname = currentNextStationName ?: sid
+            startService(Intent(this, MrtRecordingService::class.java).apply {
+                action = MrtRecordingService.ACTION_MANUAL_CONFIRM
+                putExtra(MrtRecordingService.EXTRA_STATION_ID, sid)
+            })
+            Toast.makeText(this, "Confirmed & learned radio map: $sid — $sname", Toast.LENGTH_SHORT).show()
+        }
+
         findViewById<Button>(R.id.btnManualConfirm).setOnClickListener {
             val boardIdx = spinnerBoarding.selectedItemPosition
             val stnId = if (boardIdx > 0) stationIds[boardIdx] else null
@@ -133,7 +155,7 @@ class MrtRecordingActivity : AppCompatActivity() {
                 action = MrtRecordingService.ACTION_MANUAL_CONFIRM
                 putExtra(MrtRecordingService.EXTRA_STATION_ID, stnId)
             })
-            Toast.makeText(this, "Confirmed station: $label", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Confirmed & learned radio map: $label", Toast.LENGTH_SHORT).show()
         }
 
         btnScreenOffSetup.setOnClickListener {
@@ -174,6 +196,10 @@ class MrtRecordingActivity : AppCompatActivity() {
         btnStart.isEnabled = !rec
         btnStop.isEnabled = rec
         if (!rec) {
+            currentNextStationId = null
+            currentNextStationName = null
+            btnConfirmNext.isEnabled = false
+            btnConfirmNext.text = "Confirm Next Station (—)"
             tvStatus.text = "Status: IDLE\nRecording stopped and saved locally."
             return
         }
@@ -183,11 +209,31 @@ class MrtRecordingActivity : AppCompatActivity() {
         val activeLine = intent.getStringExtra("active_line") ?: "AUTO"
         val latest = intent.getStringExtra("latest_station") ?: "-"
         val next = intent.getStringExtra("next_station") ?: "-"
+        val nextId = intent.getStringExtra("next_station_id").orEmpty()
+        currentNextStationId = nextId.ifBlank { null }
+        currentNextStationName = if (next != "-") next else null
+        if (currentNextStationId != null) {
+            btnConfirmNext.isEnabled = true
+            btnConfirmNext.text = "Confirm Next: $currentNextStationId — ${currentNextStationName ?: ""}"
+        } else {
+            btnConfirmNext.isEnabled = false
+            btnConfirmNext.text = "Confirm Next Station (—)"
+        }
         val gpsOk = intent.getBooleanExtra("gps_available", false)
         val gpsFixes = intent.getIntExtra("gps_fix_count", 0)
         val satsUsed = intent.getIntExtra("gnss_sats_used", 0)
         val satsVis = intent.getIntExtra("gnss_sats_visible", 0)
         val avgCn0 = intent.getDoubleExtra("gnss_avg_cn0", 0.0)
+        val wifiScans = intent.getIntExtra("wifi_scans", 0)
+        val wifiAps = intent.getIntExtra("wifi_last_aps", 0)
+        val wifiStrongSsid = intent.getStringExtra("wifi_strongest_ssid")
+        val wifiStrongRssi = if (intent.hasExtra("wifi_strongest_rssi")) intent.getIntExtra("wifi_strongest_rssi", -100) else null
+        val cellPolls = intent.getIntExtra("cell_polls", 0)
+        val cellStatus = intent.getStringExtra("cell_status") ?: "Idle"
+        val learnedStns = intent.getIntExtra("radio_learned_stations", 0)
+        val learnedAps = intent.getIntExtra("radio_learned_aps", 0)
+        val learnedCells = intent.getIntExtra("radio_learned_cells", 0)
+        val radioMatches = intent.getIntExtra("radio_matches", 0)
         val samples = intent.getLongExtra("sample_count", 0L)
         val accelHz = intent.getDoubleExtra("accel_hz", 0.0)
         val steps = intent.getLongExtra("step_count", 0L)
@@ -217,17 +263,46 @@ class MrtRecordingActivity : AppCompatActivity() {
             "GPS: $satDiag ($gpsFixes fixes)"
         }
 
+        val wifiLine = if (wifiStrongSsid != null && wifiStrongRssi != null) {
+            "Wi-Fi: $wifiAps APs (top: $wifiStrongSsid $wifiStrongRssi dBm | $wifiScans scans)"
+        } else {
+            "Wi-Fi: $wifiAps APs ($wifiScans scans)"
+        }
+
         tvStatus.text = buildString {
             appendLine("Status: RECORDING ● | Active Line: $activeLine")
             appendLine("Elapsed: ${"%02d:%02d".format(mins, secs)} (${elapsed}s) | Battery: $bat")
             appendLine(gpsLine)
+            appendLine(wifiLine)
+            appendLine("Cellular: $cellStatus ($cellPolls polls)")
+            appendLine("Radio Map: $learnedStns stns ($learnedAps APs, $learnedCells towers) | Matches: $radioMatches")
             appendLine("Motion: $motionState | Steps: $steps")
             appendLine("Roughness: ${"%.3f".format(roughRms)} m/s² ($roughLabel)")
             appendLine("Magnetics: ${"%.0f".format(magUt)} µT (σ=${"%.1f".format(magStd)} — $magLabel)")
             appendLine("IMU: $samples samples (~${"%.1f".format(accelHz)} Hz accel)")
             appendLine("Latest station: $latest | Next: $next")
-            append("GPS station events: $stnEvents | IMU stops: $imuStops")
+            append("GPS events: $stnEvents | Radio matches: $radioMatches | IMU stops: $imuStops")
         }
+    }
+
+    private fun naturalStationKey(sid: String): Pair<String, Int> {
+        val prefix = sid.takeWhile { it.isLetter() }
+        val num = sid.drop(prefix.length).toIntOrNull() ?: 999
+        return prefix to num
+    }
+
+    private fun populateStationSpinner(lineSelection: String) {
+        val stations: List<MrtStation> = if (lineSelection.startsWith("AUTO")) {
+            network.allOperationalStations()
+                .sortedWith(compareBy({ naturalStationKey(it.stationId).first }, { naturalStationKey(it.stationId).second }))
+        } else {
+            // Preserve true track sequence order on the selected line
+            network.operationalStationsOnLine(lineSelection)
+        }
+        stationIds = listOf("") + stations.map { it.stationId }
+        stationLabels = listOf("(Optional: Pick Station to Start / Confirm — ${stations.size} stns)") +
+            stations.map { "${it.stationCodes} — ${it.stationName}" }
+        spinnerBoarding.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, stationLabels)
     }
 
     private fun hasBackgroundLocation(): Boolean {
@@ -251,19 +326,27 @@ class MrtRecordingActivity : AppCompatActivity() {
         return pm.isPowerSaveMode
     }
 
+    @Suppress("DEPRECATION")
+    private fun isWifiScanningReady(): Boolean {
+        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return false
+        return wm.isWifiEnabled || wm.isScanAlwaysAvailable
+    }
+
     private fun refreshScreenOffHealth() {
         val bgOk = hasBackgroundLocation()
         val batOk = isIgnoringBatteryOptimizations()
         val powerSaveOff = !isPowerSaveMode()
+        val wifiReady = isWifiScanningReady()
+        val wifiNote = if (wifiReady) "Wi-Fi Scan ON" else "Wi-Fi Scan OFF"
         tvScreenOffHealth.text = when {
-            bgOk && batOk && powerSaveOff -> "Screen-off GPS: READY (All-the-time location + Unrestricted battery + Power Saving OFF)"
+            bgOk && batOk && powerSaveOff -> "Screen-off Recording: READY (All-the-time location + Unrestricted battery + Power Saving OFF + $wifiNote)"
             else -> {
                 val missing = buildList {
                     if (!powerSaveOff) add("Turn OFF Power Saving Mode (disables screen-off GPS!)")
                     if (!bgOk) add("Background Location (Allow all the time)")
                     if (!batOk) add("Unrestricted Battery")
                 }.joinToString(" + ")
-                "Screen-off GPS WARNING — $missing"
+                "Screen-off WARNING — $missing ($wifiNote)"
             }
         }
     }
@@ -307,7 +390,11 @@ class MrtRecordingActivity : AppCompatActivity() {
     }
 
     private fun requestPermissions() {
-        val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val perms = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.READ_PHONE_STATE
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             perms.add(Manifest.permission.ACTIVITY_RECOGNITION)
         }

@@ -1,5 +1,16 @@
 # Changelog (CHANGELOG.md)
 
+## [0.5.0] - 2026-12-06
+### Added
+- **Passive Wi-Fi BSSID Scanner (`WifiScanCollector`):** Pure-AOSP `WifiManager` periodic scanner (`12 s` cadence, works even with Wi-Fi OFF when Wi-Fi scanning is enabled) writing raw BSSID/SSID/RSSI/frequency observations to `wifi_observations` and exporting `*_wifi.csv`.
+- **Cellular Tower Logger (`CellSignalCollector`):** Pure-AOSP `TelephonyManager.requestCellInfoUpdate` (`5 s` cadence, `allCellInfo` fallback) logging LTE/NR/WCDMA/GSM `CI`, `PCI`, `TAC`, `EARFCN`, `MCC/MNC`, `RSRP`, `RSRQ`, `RSSNR`, and `TA` to `cell_observations` and exporting `*_cell.csv` — verified working with an expired SIM card (`emergencyOnly` LTE camp, zero mobile plan).
+- **Self-Learning Offline Radio Station Fingerprinter (`radio_fp_v1.0.0`):** Kotlin (`RadioStationFingerprinter`) & Python (`radio_fingerprinter.py`) engine that learns stationary Wi-Fi APs & Cell towers whenever anchored by GPS arrival, boarding station, or manual confirmation, automatically rejects moving mobile hotspots seen across ≥ 2 stations, emits `radio_station_match` events, and drives automatic interchange `line_switch` without GPS.
+- **Safe SQLite Schema `v1 → v2` (`schema_version 2.0.0`):** Additive `onUpgrade` migration in `PmisDatabaseHelper` & Python `schema.py`/`store.py` adding `wifi_observations`, `cell_observations`, `station_wifi_fingerprints`, and `station_cell_fingerprints` without altering existing journeys.
+- **1-Tap Next-Station Confirm & Track-Order Station Picker:** Dynamic line-ordered station dropdown across all `145` operational Singapore MRT stations (natural code sort in `AUTO`, track sequence order per line) plus 1-tap `Confirm Next: <Station>` button and live Wi-Fi / Cellular / Radio Map readouts in `MrtRecordingActivity` and `JourneyReviewActivity`.
+
+### Changed
+- Upgraded Kotlin `ImuStopDetector` and Python `detect_imu_dwells` to **`imu_dwell_v2.1.0`**, excluding `WALKING / TRANSFER` seconds (`step_detector` or `meanMag >= 1.15 m/s²`) from the 240 s trailing `p15`–`p75` adaptive baseline so pre-boarding platform walks do not inflate train dwell thresholds.
+
 ## [0.4.0] - 2026-12-06
 ### Added
 - **Raw Satellite Status (`GnssStatus.Callback`)** in `GpsLocationCollector` & `MrtRecordingService`: live used/visible satellite counts and `CN0 (dB-Hz)` readout (`tunnel / no sky` vs `locking` vs `OK`), logged in `system_telemetry.notes` at zero extra radio power.

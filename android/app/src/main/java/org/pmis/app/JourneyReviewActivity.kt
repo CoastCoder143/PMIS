@@ -164,6 +164,7 @@ class JourneyReviewActivity : AppCompatActivity() {
 
         // Collect events and build Per-Segment Run & Dwell Table
         val gpsStops = mutableListOf<StopRow>()
+        val radioStops = mutableListOf<StopRow>()
         val imuStops = mutableListOf<StopRow>()
         val lineSwitches = mutableListOf<String>()
         val rawEvents = mutableListOf<String>()
@@ -191,6 +192,10 @@ class JourneyReviewActivity : AppCompatActivity() {
 
                 when (evType) {
                     "line_switch" -> lineSwitches.add("${fmtTime(utcMs)}: $evJson")
+                    "radio_station_match", "manual_station_override" -> {
+                        val tag = if (evType == "manual_station_override") "MAN" else "RAD"
+                        radioStops.add(StopRow(stn, utcMs, elNs, null, null, tag))
+                    }
                     "station_arrival" -> {
                         if (openGpsStn != null) {
                             gpsStops.add(StopRow(openGpsStn!!, openGpsArrU, openGpsArrNs, null, null, "GPS"))
@@ -261,14 +266,18 @@ class JourneyReviewActivity : AppCompatActivity() {
         }
 
         appendStopTable("PER-SEGMENT RUN & DWELL (GPS)", gpsStops)
+        appendStopTable("RADIO / MANUAL STATION MATCHES", radioStops)
         appendStopTable("PER-SEGMENT RUN & DWELL (IMU BACKUP)", imuStops)
 
         val locCount = countForJourney("location_observations", journeyId)
         val motCount = countForJourney("motion_observations", journeyId)
+        val wifiCount = countForJourney("wifi_observations", journeyId)
+        val cellCount = countForJourney("cell_observations", journeyId)
         val telCount = countForJourney("system_telemetry", journeyId)
         val manCount = countForJourney("manual_confirmations", journeyId)
         sb.append("\n=== RAW OBSERVATIONS ===\n")
-        sb.append("• GPS fixes: $locCount | IMU: $motCount | Tel: $telCount | Manual: $manCount\n")
+        sb.append("• GPS fixes: $locCount | IMU: $motCount | Wi-Fi APs: $wifiCount | Cell: $cellCount\n")
+        sb.append("• Telemetry: $telCount | Manual confirms: $manCount\n")
 
         sb.append("\n=== DETECTED EVENTS (${rawEvents.size}) ===\n")
         if (rawEvents.isEmpty()) {

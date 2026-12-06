@@ -198,7 +198,7 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         append_secs(60, 0.22)
 
         res = detect_imu_dwells(rows)
-        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.0.0")
+        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.1.0")
         self.assertEqual(len(res["dwells"]), 4)
 
     def test_auto_line_detection_and_interchange_switch(self) -> None:

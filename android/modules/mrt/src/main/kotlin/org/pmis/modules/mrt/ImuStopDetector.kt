@@ -23,7 +23,8 @@ data class ImuDwellConfig(
     val medianWindowSeconds: Int = 5,
     val minDwellSeconds: Int = 10,
     val mergeGapSeconds: Int = 35,
-    val lpfGravityAlpha: Double = 0.92
+    val lpfGravityAlpha: Double = 0.92,
+    val walkingAccelFallbackMps2: Double = 1.15
 )
 
 data class LiveImuSummary(
@@ -39,9 +40,10 @@ data class LiveImuSummary(
 /**
  * Adaptive field-calibrated streaming 50 Hz IMU stop/dwell detector + live multi-stream interpreter.
  *
- * Algorithm ID: imu_dwell_v2.0.0
+ * Algorithm ID: imu_dwell_v2.1.0
  * - Stop/dwell detection uses causal 240 s trailing p15-p75 adaptive hysteresis on 1 s bucketed
- *   5 s moving-median |linear_acceleration| (plus step_detector walking suppression).
+ *   5 s moving-median |linear_acceleration|, EXCLUDING WALKING/TRANSFER seconds from the trailing
+ *   baseline so pre-boarding platform walks do not mask the first station stop.
  * - Live multi-stream summary combines linear_acceleration (roughness RMS), gyroscope (handling),
  *   magnetometer (traction motor magnetic load), and hardware step_detector (walking/transfer).
  *
@@ -51,7 +53,7 @@ class ImuStopDetector(
     private val config: ImuDwellConfig = ImuDwellConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "imu_dwell_v2.0.0"
+        const val ALGORITHM_VERSION = "imu_dwell_v2.1.0"
         const val DETECTION_METHOD = "imu_adaptive_linear_accel_hysteresis"
         private const val WALKING_WINDOW_NS = 5_000_000_000L
         private const val WALKING_MIN_STEPS = 2
@@ -64,7 +66,8 @@ class ImuStopDetector(
         val endUtcMs: Long,
         val endElapsedNs: Long,
         val meanMag: Double,
-        val stdMag: Double
+        val stdMag: Double,
+        val isWalking: Boolean
     )
 
     private data class DwellWindow(
@@ -317,6 +320,7 @@ class ImuStopDetector(
         if (curCount > 0) {
             val mean = curMagSum / curCount
             val variance = (curMagSqSum / curCount - mean * mean).coerceAtLeast(0.0)
+            val walkingBucket = isWalkingAt(curEndElapsedNs) || mean >= config.walkingAccelFallbackMps2
             buckets.add(
                 SecBucket(
                     secIdx = sec,
@@ -325,7 +329,8 @@ class ImuStopDetector(
                     endUtcMs = curEndUtcMs,
                     endElapsedNs = curEndElapsedNs,
                     meanMag = mean,
-                    stdMag = sqrt(variance)
+                    stdMag = sqrt(variance),
+                    isWalking = walkingBucket
                 )
             )
         }
@@ -367,14 +372,19 @@ class ImuStopDetector(
 
     private fun adaptiveThresholds(idx: Int): Pair<Double, Double> {
         val wLo = maxOf(0, idx - config.baselineWindowSeconds + 1)
-        val count = idx - wLo + 1
+        val nonWalking = ArrayList<Double>(idx - wLo + 1)
+        for (k in wLo..idx) {
+            if (!buckets[k].isWalking) {
+                nonWalking.add(smoothed[k])
+            }
+        }
+        val count = nonWalking.size
         if (count < config.warmupSeconds) {
             return config.warmupEnterMps2 to config.warmupExitMps2
         }
-        val win = DoubleArray(count) { k -> smoothed[wLo + k] }
-        win.sort()
-        val p15 = win[(count * 0.15).toInt().coerceIn(0, count - 1)]
-        val p75 = win[(count * 0.75).toInt().coerceIn(0, count - 1)]
+        nonWalking.sort()
+        val p15 = nonWalking[(count * 0.15).toInt().coerceIn(0, count - 1)]
+        val p75 = nonWalking[(count * 0.75).toInt().coerceIn(0, count - 1)]
         val contrast = p75 - p15
         if (contrast < config.minContrastMps2) {
             return config.flatEnterMps2 to config.flatExitMps2
@@ -402,7 +412,7 @@ class ImuStopDetector(
         lastEnterTh = enterTh
         lastExitTh = exitTh
 
-        val walkingNow = isWalkingAt(buckets[idx].endElapsedNs)
+        val walkingNow = buckets[idx].isWalking || isWalkingAt(buckets[idx].endElapsedNs)
         val emitted = mutableListOf<DetectedStationEvent>()
         if (!inDwell && !walkingNow && med <= enterTh) {
             inDwell = true
