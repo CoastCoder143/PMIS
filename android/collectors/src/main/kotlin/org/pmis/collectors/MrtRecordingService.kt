@@ -15,8 +15,10 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import org.pmis.core.GeoMath
 import org.pmis.modules.mrt.GpsStationPassageDetector
 import org.pmis.modules.mrt.ImuStopDetector
+import org.pmis.modules.mrt.MrtNetworkGraph
 import org.pmis.modules.mrt.OfflineCellEstimate
 import org.pmis.modules.mrt.OfflineCellTowerLookup
 import org.pmis.modules.mrt.RadioStationFingerprinter
@@ -63,6 +65,11 @@ class MrtRecordingService : Service() {
     private var detector: GpsStationPassageDetector? = null
     private var imuStopDetector: ImuStopDetector? = null
     private var radioFingerprinter: RadioStationFingerprinter? = null
+    private var networkGraph: MrtNetworkGraph? = null
+    private var stationaryNearStationId: String? = null
+    private var stationaryNearSinceNs: Long = 0L
+    private var lastDwellAnchorNs: Long = 0L
+    private var wasImuStationary: Boolean = false
     private var offlineCellLookup: OfflineCellTowerLookup? = null
     private var lastCellEstimate: OfflineCellEstimate? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -151,7 +158,17 @@ class MrtRecordingService : Service() {
                         notes = "User calibration / station override"
                     )
                     if (!stn.isNullOrBlank()) {
-                        radioFingerprinter?.anchorStation(stn, nowElapsed)
+                        val stnObj = networkGraph?.stations?.get(stn)
+                        val canAnchor = if (gpsAvailable && lastLat != null && lastLon != null && (lastAccuracyM ?: 99.0) <= 35.0 && stnObj != null) {
+                            val distM = GeoMath.haversineMeters(lastLat!!, lastLon!!, stnObj.latitude, stnObj.longitude)
+                            distM <= 80.0 && (lastSpeedMps == null || lastSpeedMps!! <= 2.5 || imuStopDetector?.isCurrentlyStationary == true)
+                        } else {
+                            imuStopDetector?.isCurrentlyStationary == true || imuStopDetector?.liveSummary?.motionState != "MOVING"
+                        }
+                        if (canAnchor) {
+                            radioFingerprinter?.anchorStation(stn, nowElapsed)
+                            wifiCollector?.triggerOpportunisticScan()
+                        }
                         val overrideEvents = detector?.onManualStationOverride(stn, nowUtc, nowElapsed).orEmpty()
                         if (overrideEvents.isNotEmpty()) {
                             db.insertEvents(jid, overrideEvents)
@@ -197,6 +214,10 @@ class MrtRecordingService : Service() {
         lastSpeedMps = null
         lastGnssStatus = GnssStatusSnapshot()
         lastBatteryPct = SystemTelemetryCollector.capture(this).batteryPct
+        stationaryNearStationId = null
+        stationaryNearSinceNs = 0L
+        lastDwellAnchorNs = 0L
+        wasImuStationary = false
 
         val notif = buildNotification("Starting $lineCode recording...", lastBatteryPct)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -211,20 +232,18 @@ class MrtRecordingService : Service() {
         }
 
         val net = MrtAssetRepository.loadNetwork(this)
+        networkGraph = net
         offlineCellLookup = SgCellAssetRepository.loadLookup(this, net)
         detector = GpsStationPassageDetector(net, lineCode, direction, boardingId)
         imuStopDetector = ImuStopDetector()
+        db.pruneInvalidRadioFingerprints()
         radioFingerprinter = RadioStationFingerprinter(
             network = net,
             initialWifiFingerprints = db.loadWifiFingerprints(),
             initialCellFingerprints = db.loadCellFingerprints(),
             onPersistWifi = { sid, obs -> db.upsertWifiFingerprints(sid, obs) },
             onPersistCell = { sid, obs -> db.upsertCellFingerprints(sid, obs) }
-        ).also { fp ->
-            if (!boardingId.isNullOrBlank()) {
-                fp.anchorStation(boardingId, startElapsedNs)
-            }
-        }
+        )
 
         gpsCollector = GpsLocationCollector(
             context = this,
@@ -243,15 +262,45 @@ class MrtRecordingService : Service() {
             lastAccuracyM = fix.accuracyM
             lastSpeedMps = fix.speedMps
             db.insertLocation(jid, fix)
+
+            if (fix.isFresh && fix.isGnssAvailable && (fix.accuracyM ?: 99.0) <= 25.0) {
+                val near = networkGraph?.nearestStationAnyLine(fix.latitude, fix.longitude)
+                val spd = fix.speedMps
+                if (near != null && near.second <= 55.0 && spd != null && spd <= 1.2) {
+                    if (stationaryNearStationId != near.first.stationId) {
+                        stationaryNearStationId = near.first.stationId
+                        stationaryNearSinceNs = fix.elapsedRealtimeNs
+                    } else if ((fix.elapsedRealtimeNs - stationaryNearSinceNs) >= 8_000_000_000L &&
+                        (fix.elapsedRealtimeNs - lastDwellAnchorNs) >= 20_000_000_000L
+                    ) {
+                        lastDwellAnchorNs = fix.elapsedRealtimeNs
+                        radioFingerprinter?.anchorStation(near.first.stationId, fix.elapsedRealtimeNs)
+                        wifiCollector?.triggerOpportunisticScan()
+                    }
+                } else if ((spd != null && spd > 2.5) || (near != null && near.second > 65.0)) {
+                    stationaryNearStationId = null
+                    stationaryNearSinceNs = 0L
+                    radioFingerprinter?.clearActiveAnchor()
+                }
+            }
+
             val events = detector?.processSample(fix).orEmpty()
             if (events.isNotEmpty()) {
                 db.insertEvents(jid, events)
                 recordedStationsCount += events.count { it.eventType == "coordinate_passage" || it.eventType == "station_arrival" }
                 for (ev in events) {
-                    val sid = ev.stationId
-                    val accOkForLearn = fix.isGnssAvailable || (fix.accuracyM != null && fix.accuracyM!! <= 65.0)
-                    if (sid != null && accOkForLearn && (ev.eventType == "station_arrival" || ev.eventType == "coordinate_passage" || ev.eventType == "proximity_entry")) {
+                    val sid = ev.stationId ?: continue
+                    if (ev.eventType != "station_arrival") continue
+                    val stnObj = networkGraph?.stations?.get(sid) ?: continue
+                    val distM = GeoMath.haversineMeters(fix.latitude, fix.longitude, stnObj.latitude, stnObj.longitude)
+                    val accOkForLearn = fix.isGnssAvailable &&
+                        (fix.accuracyM == null || fix.accuracyM!! <= 25.0) &&
+                        (fix.speedMps == null || fix.speedMps!! <= 1.5) &&
+                        distM <= 55.0
+                    if (accOkForLearn) {
+                        lastDwellAnchorNs = ev.eventElapsedNs
                         radioFingerprinter?.anchorStation(sid, ev.eventElapsedNs)
+                        wifiCollector?.triggerOpportunisticScan()
                     }
                 }
             }
@@ -264,9 +313,14 @@ class MrtRecordingService : Service() {
             if (imuEvents.isNotEmpty()) {
                 db.insertEvents(jid, imuEvents)
             }
+            val nowImuStat = imuStopDetector?.isCurrentlyStationary == true
+            if (!wasImuStationary && nowImuStat) {
+                wifiCollector?.triggerOpportunisticScan()
+            }
+            wasImuStationary = nowImuStat
         }.also { it.start() }
 
-        wifiCollector = WifiScanCollector(this, scanIntervalMs = 12_000L) { batch ->
+        wifiCollector = WifiScanCollector(this, throttledScanIntervalMs = 31_000L, unthrottledScanIntervalMs = 12_000L) { batch ->
             db.insertWifiBatch(jid, batch)
             val match = radioFingerprinter?.ingestWifi(
                 batch = batch,

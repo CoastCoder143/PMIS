@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import org.pmis.core.WifiObservation
+import java.util.ArrayDeque
 import java.util.Locale
 
 /**
@@ -20,13 +21,23 @@ import java.util.Locale
  */
 class WifiScanCollector(
     private val context: Context,
-    private val scanIntervalMs: Long = 12_000L,
+    private val throttledScanIntervalMs: Long = 31_000L,
+    private val unthrottledScanIntervalMs: Long = 12_000L,
     private val onScanBatch: (List<WifiObservation>) -> Unit
 ) {
+    companion object {
+        private const val THROTTLE_WINDOW_MS = 122_000L
+        private const val THROTTLE_MAX_SCANS = 4
+        private const val OPPORTUNISTIC_MIN_GAP_THROTTLED_MS = 15_000L
+        private const val OPPORTUNISTIC_MIN_GAP_UNTHROTTLED_MS = 5_000L
+    }
+
     private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
     private val handler = Handler(Looper.getMainLooper())
     private var started = false
     private var lastMaxScanTsUs: Long = -1L
+    private val recentActiveScanElapsedMs = ArrayDeque<Long>()
+    private var lastActiveScanElapsedMs: Long = 0L
 
     @Volatile
     var scanCount: Int = 0
@@ -56,6 +67,20 @@ class WifiScanCollector(
             false
         }
 
+    val isScanThrottleEnabled: Boolean
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                wifiManager?.isScanThrottleEnabled != false
+            } catch (_: Exception) {
+                true
+            }
+        } else {
+            true
+        }
+
+    private fun effectiveIntervalMs(): Long =
+        if (isScanThrottleEnabled) throttledScanIntervalMs else unthrottledScanIntervalMs
+
     private val scanReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             if (intent.action == WifiManager.SCAN_RESULTS_AVAILABLE_ACTION) {
@@ -67,8 +92,8 @@ class WifiScanCollector(
     private val periodicTrigger = object : Runnable {
         override fun run() {
             if (!started) return
-            triggerScan()
-            handler.postDelayed(this, scanIntervalMs)
+            triggerScan(isOpportunistic = false)
+            handler.postDelayed(this, effectiveIntervalMs())
         }
     }
 
@@ -82,6 +107,8 @@ class WifiScanCollector(
         lastStrongestSsid = null
         lastStrongestRssiDbm = null
         lastMaxScanTsUs = -1L
+        recentActiveScanElapsedMs.clear()
+        lastActiveScanElapsedMs = 0L
 
         val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -107,16 +134,52 @@ class WifiScanCollector(
         }
     }
 
+    /**
+     * Triggers an out-of-cycle scan on high-value events (IMU stop or confirmed station dwell)
+     * while respecting Android's 4-scans-per-2-minutes budget when scan throttling is active.
+     */
+    fun triggerOpportunisticScan() {
+        handler.post {
+            if (!started) return@post
+            if (triggerScan(isOpportunistic = true)) {
+                handler.removeCallbacks(periodicTrigger)
+                handler.postDelayed(periodicTrigger, effectiveIntervalMs())
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun triggerScan() {
-        try {
+    private fun triggerScan(isOpportunistic: Boolean): Boolean {
+        val nowMs = SystemClock.elapsedRealtime()
+        while (recentActiveScanElapsedMs.isNotEmpty() &&
+            (nowMs - recentActiveScanElapsedMs.first()) > THROTTLE_WINDOW_MS
+        ) {
+            recentActiveScanElapsedMs.removeFirst()
+        }
+        val throttled = isScanThrottleEnabled
+        if (isOpportunistic) {
+            val minGap = if (throttled) OPPORTUNISTIC_MIN_GAP_THROTTLED_MS else OPPORTUNISTIC_MIN_GAP_UNTHROTTLED_MS
+            if (lastActiveScanElapsedMs > 0L && (nowMs - lastActiveScanElapsedMs) < minGap) {
+                return false
+            }
+        }
+        if (throttled && recentActiveScanElapsedMs.size >= THROTTLE_MAX_SCANS) {
+            // Budget full; read latest OS cached results instead of tripping OS throttle penalty
+            ingestLatestScanResults(forceEmit = false)
+            return false
+        }
+        return try {
             val ok = wifiManager?.startScan() ?: false
+            recentActiveScanElapsedMs.addLast(nowMs)
+            lastActiveScanElapsedMs = nowMs
             if (!ok) {
-                // If OS throttled startScan(), still read latest cached results if fresh
                 ingestLatestScanResults(forceEmit = false)
             }
+            true
         } catch (_: SecurityException) {
+            false
         } catch (_: Exception) {
+            false
         }
     }
 
@@ -197,7 +260,7 @@ class WifiScanCollector(
             @Suppress("DEPRECATION")
             sr.SSID
         } ?: return null
-        val cleaned = raw.trim().removePrefix("\"").removeSuffix("\"")
+        val cleaned = raw.replace("\u0000", "").trim().removePrefix("\"").removeSuffix("\"")
         return if (cleaned.isEmpty() || cleaned == "<unknown ssid>") null else cleaned
     }
 }

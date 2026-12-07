@@ -1,10 +1,12 @@
 package org.pmis.modules.mrt
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.pmis.core.CellFingerprintEntry
 import org.pmis.core.CellObservation
 import org.pmis.core.MotionSample
 import org.pmis.core.MrtEdge
@@ -52,9 +54,9 @@ class RadioFingerprinterAndImuTest {
         // Anchor EW26 Lakeside with 2 stationary APs + 1 moving hotspot + 1 LTE cell
         fp.ingestWifi(
             listOf(
-                WifiObservation(u0, t0, "aa:aa:aa:00:00:01", "Wireless@SGx", -62, 5180, 40),
-                WifiObservation(u0, t0, "aa:aa:aa:00:00:02", "SMRT-EW26", -66, 2437, 20),
-                WifiObservation(u0, t0, "ff:ff:ff:99:99:99", "Commuter-Router", -55, 2412, 20)
+                WifiObservation(u0, t0, "2c:4f:52:00:00:01", "Wireless@SGx", -62, 5180, 40),
+                WifiObservation(u0, t0, "2c:4f:52:00:00:02", "SMRT-EW26", -66, 2437, 20),
+                WifiObservation(u0, t0, "00:11:22:99:99:99", "Commuter-Router", -55, 2412, 20)
             ),
             activeLineCode = "EWL", lastStationId = null, isImuStopped = true
         )
@@ -69,8 +71,8 @@ class RadioFingerprinterAndImuTest {
         val u1 = u0 + 120_000L
         fp.ingestWifi(
             listOf(
-                WifiObservation(u1, t1, "bb:bb:bb:00:00:01", "Wireless@SGx", -64, 5200, 40),
-                WifiObservation(u1, t1, "ff:ff:ff:99:99:99", "Commuter-Router", -56, 2412, 20)
+                WifiObservation(u1, t1, "6c:ab:05:00:00:01", "Wireless@SGx", -64, 5200, 40),
+                WifiObservation(u1, t1, "00:11:22:99:99:99", "Commuter-Router", -56, 2412, 20)
             ),
             activeLineCode = "EWL", lastStationId = "EW26", isImuStopped = true
         )
@@ -80,7 +82,7 @@ class RadioFingerprinterAndImuTest {
         val t2 = t1 + 120_000_000_000L
         val u2 = u1 + 120_000L
         val hotspotOnly = fp.ingestWifi(
-            listOf(WifiObservation(u2, t2, "ff:ff:ff:99:99:99", "Commuter-Router", -52, 2412, 20)),
+            listOf(WifiObservation(u2, t2, "00:11:22:99:99:99", "Commuter-Router", -52, 2412, 20)),
             activeLineCode = "EWL", lastStationId = "EW25", isImuStopped = false
         )
         assertNull("Moving hotspot seen at >=2 stations must not match", hotspotOnly)
@@ -90,14 +92,14 @@ class RadioFingerprinterAndImuTest {
         val u3 = u2 + 120_000L
         val match = fp.ingestWifi(
             listOf(
-                WifiObservation(u3, t3, "aa:aa:aa:00:00:01", "Wireless@SGx", -63, 5180, 40),
-                WifiObservation(u3, t3, "aa:aa:aa:00:00:02", "SMRT-EW26", -68, 2437, 20)
+                WifiObservation(u3, t3, "2c:4f:52:00:00:01", "Wireless@SGx", -63, 5180, 40),
+                WifiObservation(u3, t3, "2c:4f:52:00:00:02", "SMRT-EW26", -68, 2437, 20)
             ),
             activeLineCode = "EWL", lastStationId = "EW25", isImuStopped = true
         )
         assertNotNull(match)
         assertEquals("EW26", match!!.stationId)
-        assertEquals("radio_fp_v1.0.0", match.event.algorithmVersion)
+        assertEquals("radio_fp_v1.1.0", match.event.algorithmVersion)
         assertEquals("radio_station_match", match.event.eventType)
         assertEquals(2, match.wifiMatchedAps)
     }
@@ -193,5 +195,146 @@ class RadioFingerprinterAndImuTest {
         ) + det.flush()
         assertTrue(events.any { it.stationId == "EW26" && it.eventType == "coordinate_passage" && !it.gpsAvailable })
         assertTrue(events.any { it.detectionMethod.startsWith("network_provider_") })
+    }
+
+    @Test
+    fun dropsInvalidNeighborCellsBeforeStoringOrMatching() {
+        val net = sampleNetwork()
+        val persisted = mutableListOf<CellObservation>()
+        val fp = RadioStationFingerprinter(
+            network = net,
+            initialCellFingerprints = listOf(
+                CellFingerprintEntry("LTE:000:00:ci=0", "EW26", "LTE", 5, -95.0, -90)
+            ),
+            onPersistCell = { _, obs -> persisted.addAll(obs) }
+        )
+        assertEquals(0, fp.learnedCellTowerCount)
+
+        val u0 = 1_765_000_000_000L
+        val t0 = 100_000_000_000L
+        val invalidZeroCi = CellObservation(u0, t0, "LTE", false, null, null, 0L, 495, 65535, 3050, -93, null, null, -93, null)
+        val invalidNullPlmn = CellObservation(u0, t0, "LTE", false, null, null, 12345L, 12, 31404, 1850, -90, null, null, -90, null)
+        val invalidTac = CellObservation(u0, t0, "LTE", false, "525", "03", 12345L, 12, 65535, 1850, -90, null, null, -90, null)
+        assertNull(invalidZeroCi.canonicalCellKey())
+        assertNull(invalidNullPlmn.canonicalCellKey())
+        assertNull(invalidTac.canonicalCellKey())
+        assertFalse(CellObservation.isValidCellKey("LTE:000:00:ci=0"))
+
+        fp.anchorStation("EW25", t0 + 1_000_000_000L)
+        val match = fp.ingestCell(
+            listOf(invalidZeroCi, invalidNullPlmn, invalidTac),
+            activeLineCode = "EWL", lastStationId = "EW26", isImuStopped = true
+        )
+        assertNull(match)
+        assertTrue(persisted.isEmpty())
+        assertEquals(0, fp.learnedCellTowerCount)
+    }
+
+    @Test
+    fun filtersHotspotsLocallyAdministeredMacsAndDashcams() {
+        val net = sampleNetwork()
+        val persisted = mutableListOf<WifiObservation>()
+        val fp = RadioStationFingerprinter(
+            network = net,
+            onPersistWifi = { _, obs -> persisted.addAll(obs) }
+        )
+        val u0 = 1_765_000_000_000L
+        val t0 = 100_000_000_000L
+
+        val laaHotspot = WifiObservation(u0, t0, "ae:6d:ac:3b:65:5b", null, -51, 2412, 20)
+        val blackvue = WifiObservation(u0, t0, "00:25:42:eb:5a:3e", "BlackVue590X-EB5A3E", -78, 2437, 20)
+        val z380 = WifiObservation(u0, t0, "cc:c4:b2:bc:b4:83", "Z380Pro-bcb483", -82, 2437, 20)
+        val iphone = WifiObservation(u0, t0, "00:11:22:33:44:55", "iPhone", -55, 5180, 40)
+        val androidAp = WifiObservation(u0, t0, "00:11:22:33:44:66", "AndroidAP", -58, 5180, 40)
+        val stationAp = WifiObservation(u0, t0, "2c:4f:52:71:3a:f0", "Wireless@SGx", -62, 5200, 40)
+
+        fp.ingestWifi(
+            listOf(laaHotspot, blackvue, z380, iphone, androidAp),
+            activeLineCode = "EWL", lastStationId = null, isImuStopped = true
+        )
+        fp.anchorStation("EW25", t0 + 1_000_000_000L)
+        assertEquals(0, fp.learnedWifiApCount)
+        assertTrue(persisted.isEmpty())
+
+        fp.ingestWifi(
+            listOf(stationAp),
+            activeLineCode = "EWL", lastStationId = null, isImuStopped = true
+        )
+        assertEquals(1, fp.learnedWifiApCount)
+        assertEquals(listOf("2c:4f:52:71:3a:f0"), persisted.map { it.bssid })
+    }
+
+    @Test
+    fun weightsFixedInfrastructureApsHigherThanGenericAps() {
+        val net = sampleNetwork()
+        val fp = RadioStationFingerprinter(net)
+        val u0 = 1_765_000_000_000L
+        val t0 = 100_000_000_000L
+
+        // Anchor EW26 with two fixed-infrastructure APs
+        fp.ingestWifi(
+            listOf(
+                WifiObservation(u0, t0, "2c:4f:52:71:3a:f0", "Wireless@SGx", -65, 5180, 40),
+                WifiObservation(u0, t0, "2c:4f:52:71:24:f0", "Wireless@SGx", -65, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = null, isImuStopped = true
+        )
+        fp.anchorStation("EW26", t0 + 1_000_000_000L)
+
+        // Anchor EW25 with two generic shop routers at the exact same RSSI
+        val t1 = t0 + 120_000_000_000L
+        val u1 = u0 + 120_000L
+        fp.ingestWifi(
+            listOf(
+                WifiObservation(u1, t1, "24:a4:3c:00:00:01", "Shop-Cafe-A", -65, 5180, 40),
+                WifiObservation(u1, t1, "24:a4:3c:00:00:02", "Shop-Cafe-B", -65, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = "EW26", isImuStopped = true
+        )
+        fp.anchorStation("EW25", t1 + 1_000_000_000L)
+
+        val t2 = t1 + 120_000_000_000L
+        val u2 = u1 + 120_000L
+        val infraMatch = fp.ingestWifi(
+            listOf(
+                WifiObservation(u2, t2, "2c:4f:52:71:3a:f0", "Wireless@SGx", -65, 5180, 40),
+                WifiObservation(u2, t2, "2c:4f:52:71:24:f0", "Wireless@SGx", -65, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = null, isImuStopped = false
+        )
+
+        val t3 = t2 + 120_000_000_000L
+        val u3 = u2 + 120_000L
+        val genericMatch = fp.ingestWifi(
+            listOf(
+                WifiObservation(u3, t3, "24:a4:3c:00:00:01", "Shop-Cafe-A", -65, 5180, 40),
+                WifiObservation(u3, t3, "24:a4:3c:00:00:02", "Shop-Cafe-B", -65, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = null, isImuStopped = false
+        )
+
+        assertNotNull(infraMatch)
+        assertNotNull(genericMatch)
+        assertTrue(
+            "Fixed infra Wireless@SGx score (${infraMatch!!.score}) should exceed generic AP score (${genericMatch!!.score})",
+            infraMatch.score > genericMatch.score * 1.25
+        )
+    }
+
+    @Test
+    fun clearActiveAnchorStopsLearningAfterDeparture() {
+        val net = sampleNetwork()
+        val fp = RadioStationFingerprinter(net)
+        val u0 = 1_765_000_000_000L
+        val t0 = 100_000_000_000L
+
+        fp.anchorStation("EW26", t0)
+        fp.clearActiveAnchor()
+
+        fp.ingestWifi(
+            listOf(WifiObservation(u0 + 2_000L, t0 + 2_000_000_000L, "2c:4f:52:71:3a:f0", "Wireless@SGx", -65, 5180, 40)),
+            activeLineCode = "EWL", lastStationId = "EW26", isImuStopped = false
+        )
+        assertEquals(0, fp.learnedWifiApCount)
     }
 }

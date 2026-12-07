@@ -95,14 +95,45 @@ data class CellObservation(
     val rssiDbm: Int?,
     val timingAdvance: Int?
 ) {
+    /**
+     * Rejects Android neighbor-cell placeholders (`ci == 0`, `tac == 65535`/`0`, or missing PLMN).
+     */
+    fun isValidForFingerprinting(): Boolean {
+        val mccStr = mcc?.trim()
+        val mncStr = mnc?.trim()
+        if (mccStr.isNullOrBlank() || mncStr.isNullOrBlank() || mccStr == "000" || mncStr == "00") {
+            return false
+        }
+        if (tac == 65535 || tac == 0) return false
+        if (ci != null) return ci > 0L
+        return isRegistered && pci != null && pci >= 0 && earfcn != null && earfcn >= 0
+    }
+
     fun canonicalCellKey(): String? {
-        val mccStr = mcc ?: "000"
-        val mncStr = mnc ?: "00"
+        if (!isValidForFingerprinting()) return null
+        val mccStr = mcc!!.trim()
+        val mncStr = mnc!!.trim()
         return when {
-            ci != null -> "$radioType:$mccStr:$mncStr:ci=$ci"
+            ci != null && ci > 0L -> "$radioType:$mccStr:$mncStr:ci=$ci"
             pci != null && earfcn != null -> "$radioType:$mccStr:$mncStr:pci=$pci:earfcn=$earfcn"
-            pci != null -> "$radioType:$mccStr:$mncStr:pci=$pci"
             else -> null
+        }
+    }
+
+    companion object {
+        /** Validates a previously persisted cell fingerprint key before loading or matching. */
+        fun isValidCellKey(key: String): Boolean {
+            val parts = key.split(':')
+            if (parts.size < 4) return false
+            val mcc = parts[1].trim()
+            val mnc = parts[2].trim()
+            if (mcc.isBlank() || mnc.isBlank() || mcc == "000" || mnc == "00") return false
+            val idPart = parts[3]
+            return when {
+                idPart.startsWith("ci=") -> (idPart.removePrefix("ci=").toLongOrNull() ?: 0L) > 0L
+                idPart.startsWith("pci=") -> true
+                else -> false
+            }
         }
     }
 }

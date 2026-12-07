@@ -11,7 +11,9 @@ import org.pmis.core.LocationSample
 import org.pmis.core.MotionSample
 import org.pmis.core.WifiFingerprintEntry
 import org.pmis.core.WifiObservation
+import org.pmis.modules.mrt.RadioStationFingerprinter
 import java.time.Instant
+import java.util.Locale
 
 /**
  * Local SQLite WAL persistence matching PMIS desktop schema (schema_version 2.0.0).
@@ -547,11 +549,12 @@ class PmisDatabaseHelper(context: Context) :
     }
 
     fun upsertWifiFingerprints(stationId: String, observations: List<WifiObservation>) {
-        if (observations.isEmpty()) return
+        val clean = observations.filter { !RadioStationFingerprinter.isExcludedWifiAp(it.bssid, it.ssid) }
+        if (clean.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val byBssid = observations.groupBy { it.bssid }
+            val byBssid = clean.groupBy { it.bssid.lowercase(Locale.US) }
             for ((bssid, obsList) in byBssid) {
                 val ssid = obsList.firstNotNullOfOrNull { it.ssid?.takeIf { s -> s.isNotBlank() } }
                 val batchAvg = obsList.map { it.rssiDbm }.average()
@@ -617,6 +620,7 @@ class PmisDatabaseHelper(context: Context) :
                 val key = obs.canonicalCellKey() ?: return@mapNotNull null
                 key to obs
             }.groupBy({ it.first }, { it.second })
+            if (keyed.isEmpty()) return
 
             for ((cellKey, obsList) in keyed) {
                 val rep = obsList.first()
@@ -710,6 +714,41 @@ class PmisDatabaseHelper(context: Context) :
             }
         }
         return out
+    }
+
+    /**
+     * Deletes previously learned invalid cell placeholders (ci=0 / tac=65535 / null PLMN) and
+     * excluded Wi-Fi BSSIDs/SSIDs (locally administered MACs, mobile hotspots, dashcams).
+     */
+    fun pruneInvalidRadioFingerprints(): Pair<Int, Int> {
+        val db = writableDatabase
+        var removedWifi = 0
+        var removedCell = 0
+        db.beginTransaction()
+        try {
+            removedCell = db.delete(
+                "station_cell_fingerprints",
+                "mcc IS NULL OR mnc IS NULL OR TRIM(mcc) = '' OR TRIM(mnc) = '' OR mcc = '000' OR mnc = '00' OR ci IS NULL OR ci <= 0 OR tac = 65535 OR tac = 0 OR cell_key LIKE '%:000:%' OR cell_key LIKE '%:ci=0'",
+                null
+            )
+            val badBssids = mutableListOf<String>()
+            db.rawQuery("SELECT DISTINCT bssid, ssid FROM station_wifi_fingerprints", null).use { cur ->
+                while (cur.moveToNext()) {
+                    val bssid = cur.getString(0)
+                    val ssid = if (cur.isNull(1)) null else cur.getString(1)
+                    if (RadioStationFingerprinter.isExcludedWifiAp(bssid, ssid)) {
+                        badBssids.add(bssid)
+                    }
+                }
+            }
+            for (bssid in badBssids) {
+                removedWifi += db.delete("station_wifi_fingerprints", "bssid = ?", arrayOf(bssid))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return removedWifi to removedCell
     }
 
     fun deleteAllData() {

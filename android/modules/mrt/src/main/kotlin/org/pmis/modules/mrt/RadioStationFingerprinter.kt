@@ -12,13 +12,14 @@ import kotlin.math.abs
 data class RadioFingerprintConfig(
     val wifiBufferWindowNs: Long = 45_000_000_000L,
     val cellBufferWindowNs: Long = 30_000_000_000L,
-    val anchorLookbackNs: Long = 25_000_000_000L,
-    val postAnchorTailNs: Long = 15_000_000_000L,
+    val anchorLookbackNs: Long = 10_000_000_000L,
+    val postAnchorTailNs: Long = 12_000_000_000L,
     val minLearnWifiRssiDbm: Int = -88,
     val matchCooldownNs: Long = 45_000_000_000L,
     val minWifiOnlyScore: Double = 1.6,
     val minCombinedScore: Double = 1.4,
-    val minCellOnlyScore: Double = 1.8
+    val minCellOnlyScore: Double = 1.8,
+    val fixedInfraWifiWeight: Double = 1.35
 )
 
 data class RadioMatchResult(
@@ -33,12 +34,12 @@ data class RadioMatchResult(
 /**
  * Self-learning offline Wi-Fi BSSID + Cellular CellInfo station fingerprinter & matcher.
  *
- * Algorithm ID: radio_fp_v1.0.0
- * - Learns stationary Wi-Fi APs & Cell towers whenever a station is anchored (GPS arrival,
- *   manual confirmation, or boarding station selection).
- * - Automatically rejects moving mobile hotspots / train onboard APs seen across >=2 stations.
+ * Algorithm ID: radio_fp_v1.1.0
+ * - Learns stationary Wi-Fi APs & Cell towers whenever a station is anchored during confirmed stops.
+ * - Filters out locally administered (randomized) MACs, mobile hotspots, dashcams, and invalid
+ *   neighbor cells while boosting fixed transit/public infrastructure APs (e.g. Wireless@SGx).
  * - Matches live passive Wi-Fi + Cellular scans against learned fingerprints to identify MRT
- *   stations completely without GPS (underground tunnels & shielded viaduct carriages).
+ *   stations without GPS (underground tunnels & shielded viaduct carriages).
  */
 class RadioStationFingerprinter(
     private val network: MrtNetworkGraph,
@@ -49,11 +50,50 @@ class RadioStationFingerprinter(
     private val onPersistCell: ((String, List<CellObservation>) -> Unit)? = null
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "radio_fp_v1.0.0"
+        const val ALGORITHM_VERSION = "radio_fp_v1.1.0"
         private val HOTSPOT_SSID_KEYWORDS = listOf(
             "iphone", "galaxy", "pixel", "androidap", "androidshare",
-            "redmi", "oneplus", "hotspot", "poco", "xiaomi", "oppo", "vivo", "realme", "ipad"
+            "redmi", "oneplus", "hotspot", "poco", "xiaomi", "oppo", "vivo", "realme", "ipad",
+            "huawei", "honor", "nothing phone", "carplay", "direct-"
         )
+        private val DASHCAM_SSID_KEYWORDS = listOf(
+            "blackvue", "z380pro", "70mai", "ddpai", "thinkware",
+            "iroad", "viofo", "marbella", "garmin dash", "dashcam", "nextbase", "transcend_dp"
+        )
+        private val FIXED_INFRA_SSID_KEYWORDS = listOf(
+            "wireless@sgx", "wireless@sg", "smrt", "sbs transit", "sbst", "lta", "mrt"
+        )
+
+        /** Returns true if the IEEE 802.11 BSSID has the locally-administered bit (0x02) set. */
+        fun isLocallyAdministeredMac(bssid: String?): Boolean {
+            val firstByte = bssid?.trim()?.substringBefore(':')?.toIntOrNull(16) ?: return false
+            return (firstByte and 0x02) != 0
+        }
+
+        fun isLikelyHotspotSsid(ssid: String?): Boolean {
+            if (ssid.isNullOrBlank()) return false
+            val low = ssid.lowercase(Locale.US)
+            return HOTSPOT_SSID_KEYWORDS.any { low.contains(it) }
+        }
+
+        fun isLikelyDashcamSsid(ssid: String?): Boolean {
+            if (ssid.isNullOrBlank()) return false
+            val low = ssid.lowercase(Locale.US)
+            return DASHCAM_SSID_KEYWORDS.any { low.contains(it) }
+        }
+
+        fun isFixedInfrastructureSsid(ssid: String?): Boolean {
+            if (ssid.isNullOrBlank()) return false
+            val low = ssid.lowercase(Locale.US)
+            return FIXED_INFRA_SSID_KEYWORDS.any { low.contains(it) }
+        }
+
+        fun isExcludedWifiAp(bssid: String?, ssid: String?): Boolean {
+            return bssid.isNullOrBlank() ||
+                isLocallyAdministeredMac(bssid) ||
+                isLikelyHotspotSsid(ssid) ||
+                isLikelyDashcamSsid(ssid)
+        }
     }
 
     private data class MutableWifiFp(
@@ -114,6 +154,7 @@ class RadioStationFingerprinter(
     init {
         for (fp in initialWifiFingerprints) {
             val b = fp.bssid.lowercase(Locale.US)
+            if (isExcludedWifiAp(b, fp.ssid)) continue
             if (fp.isMobileHotspot) {
                 mobileHotspotBssids.add(b)
             }
@@ -131,6 +172,7 @@ class RadioStationFingerprinter(
             }
         }
         for (fp in initialCellFingerprints) {
+            if (!CellObservation.isValidCellKey(fp.cellKey)) continue
             val map = cellIndex.getOrPut(fp.cellKey) { HashMap() }
             map[fp.stationId] = MutableCellFp(
                 cellKey = fp.cellKey,
@@ -144,10 +186,11 @@ class RadioStationFingerprinter(
         recomputeCounts()
     }
 
-    fun isLikelyHotspotSsid(ssid: String?): Boolean {
-        if (ssid.isNullOrBlank()) return false
-        val low = ssid.lowercase(Locale.US)
-        return HOTSPOT_SSID_KEYWORDS.any { low.contains(it) }
+    fun isLikelyHotspotSsid(ssid: String?): Boolean = Companion.isLikelyHotspotSsid(ssid)
+
+    fun clearActiveAnchor() {
+        activeAnchorStationId = null
+        activeAnchorUntilNs = 0L
     }
 
     /**
@@ -211,8 +254,9 @@ class RadioStationFingerprinter(
         wifiObs: List<WifiObservation>,
         cellObs: List<CellObservation>
     ) {
-        if (wifiObs.isNotEmpty()) {
-            val byBssid = wifiObs.groupBy { it.bssid.lowercase(Locale.US) }
+        val validWifi = wifiObs.filter { !isExcludedWifiAp(it.bssid, it.ssid) }
+        if (validWifi.isNotEmpty()) {
+            val byBssid = validWifi.groupBy { it.bssid.lowercase(Locale.US) }
             for ((bssid, list) in byBssid) {
                 val map = wifiIndex.getOrPut(bssid) { HashMap() }
                 val batchAvg = list.map { it.rssiDbm }.average()
@@ -232,11 +276,12 @@ class RadioStationFingerprinter(
                     mobileHotspotBssids.add(bssid)
                 }
             }
-            onPersistWifi?.invoke(stationId, wifiObs)
+            onPersistWifi?.invoke(stationId, validWifi)
         }
 
-        if (cellObs.isNotEmpty()) {
-            val byKey = cellObs.mapNotNull { c ->
+        val validCells = cellObs.filter { it.canonicalCellKey() != null }
+        if (validCells.isNotEmpty()) {
+            val byKey = validCells.mapNotNull { c ->
                 val k = c.canonicalCellKey() ?: return@mapNotNull null
                 k to c
             }.groupBy({ it.first }, { it.second })
@@ -256,10 +301,10 @@ class RadioStationFingerprinter(
                     existing.sampleCount = n
                 }
             }
-            onPersistCell?.invoke(stationId, cellObs)
+            onPersistCell?.invoke(stationId, validCells)
         }
 
-        if (wifiObs.isNotEmpty() || cellObs.isNotEmpty()) {
+        if (validWifi.isNotEmpty() || validCells.isNotEmpty()) {
             recomputeCounts()
         }
     }
@@ -329,15 +374,20 @@ class RadioStationFingerprinter(
         // Score stationary Wi-Fi BSSID matches
         for ((bssid, obs) in activeWifi) {
             if (bssid in mobileHotspotBssids) continue
-            if (isLikelyHotspotSsid(obs.ssid)) continue
+            if (isExcludedWifiAp(bssid, obs.ssid)) continue
             val candidates = wifiIndex[bssid] ?: continue
             if (candidates.size > 1) continue
             val fp = candidates.values.first()
-            // Stronger signal & closer RSSI yield higher weight (0.5 to 1.5 per AP)
+            // Stronger signal & closer RSSI yield higher weight; boost known fixed infrastructure APs
             val rssiBonus = ((obs.rssiDbm + 95).coerceIn(0, 45)) / 45.0 // 0..1
             val diffPenalty = (abs(obs.rssiDbm - fp.avgRssiDbm) / 30.0).coerceAtMost(0.45)
             val sampleBoost = if (fp.sampleCount >= 2) 1.15 else 1.0
-            val wScore = ((0.65 + 0.85 * rssiBonus) - diffPenalty).coerceAtLeast(0.25) * sampleBoost
+            val infraBoost = if (isFixedInfrastructureSsid(obs.ssid) || isFixedInfrastructureSsid(fp.ssid)) {
+                config.fixedInfraWifiWeight
+            } else {
+                1.0
+            }
+            val wScore = ((0.65 + 0.85 * rssiBonus) - diffPenalty).coerceAtLeast(0.25) * sampleBoost * infraBoost
             wifiScores[fp.stationId] = (wifiScores[fp.stationId] ?: 0.0) + wScore
             wifiCounts[fp.stationId] = (wifiCounts[fp.stationId] ?: 0) + 1
         }
@@ -394,9 +444,9 @@ class RadioStationFingerprinter(
             wCnt >= 1 && cCnt >= 1 -> bestTotal >= config.minCombinedScore
             wCnt >= 2 -> bestTotal >= config.minWifiOnlyScore
             wCnt == 1 -> {
-                // Single AP allowed only if strong and seen >= 2 times before
-                val matchedObs = activeWifi.entries.firstOrNull { (b, _) ->
-                    b !in mobileHotspotBssids && wifiIndex[b]?.containsKey(winner) == true
+                // Single AP allowed only if strong, stationary, non-excluded, and seen >= 2 times before
+                val matchedObs = activeWifi.entries.firstOrNull { (b, obs) ->
+                    b !in mobileHotspotBssids && !isExcludedWifiAp(b, obs.ssid) && wifiIndex[b]?.containsKey(winner) == true
                 }
                 val fp = matchedObs?.let { wifiIndex[it.key]?.get(winner) }
                 matchedObs != null && fp != null && matchedObs.value.rssiDbm >= -72 && fp.sampleCount >= 2 && bestTotal >= 1.25
