@@ -1,16 +1,35 @@
 package org.pmis.storage
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Environment
+import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 
+data class ExportResult(
+    val internalFiles: List<File>,
+    val publicDirLabel: String,
+    val publicSavedCount: Int
+)
+
 /**
- * Exports local journeys to open formats (CSV, JSON, GeoJSON, GPX, SQLite copy) under app files/exports.
+ * Exports local journeys to open formats (CSV, JSON, GeoJSON, GPX, SQLite copy) under both
+ * app-private files/exports/ and public Downloads/PMIS/<journeyId>/ via MediaStore.
  */
 object JourneyExporter {
+
     fun exportJourney(context: Context, dbHelper: PmisDatabaseHelper, journeyId: String): List<File> {
+        return exportJourneyWithStatus(context, dbHelper, journeyId).internalFiles
+    }
+
+    fun exportJourneyWithStatus(
+        context: Context,
+        dbHelper: PmisDatabaseHelper,
+        journeyId: String
+    ): ExportResult {
         val exportDir = File(context.filesDir, "exports/$journeyId").apply { mkdirs() }
         val db = dbHelper.readableDatabase
         val files = mutableListOf<File>()
@@ -126,13 +145,66 @@ $gpxPoints  </trkseg></trk>
         cellCsv.writeText(cellSb.toString(), Charsets.UTF_8)
         files.add(cellCsv)
 
-        // 3. SQLite snapshot copy
+        // 3. Flush WAL into main SQLite file before snapshot copy so export is self-contained
+        runCatching {
+            dbHelper.writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c ->
+                c.moveToFirst()
+            }
+        }
         val dbSrc = context.getDatabasePath(PmisDatabaseHelper.DB_NAME)
         if (dbSrc.exists()) {
             val dbCopy = File(exportDir, PmisDatabaseHelper.DB_NAME)
             dbSrc.copyTo(dbCopy, overwrite = true)
             files.add(dbCopy)
         }
-        return files
+
+        // 4. Mirror exported files to public Downloads/PMIS/<journeyId>/ via MediaStore (visible in My Files & MTP)
+        val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/PMIS/$journeyId/"
+        var publicSaved = 0
+        for (src in files) {
+            if (copyToPublicDownloads(context, src, relativePath)) {
+                publicSaved++
+            }
+        }
+        return ExportResult(
+            internalFiles = files,
+            publicDirLabel = "Downloads/PMIS/$journeyId",
+            publicSavedCount = publicSaved
+        )
+    }
+
+    private fun mimeTypeFor(fileName: String): String = when {
+        fileName.endsWith(".csv") -> "text/csv"
+        fileName.endsWith(".geojson") -> "application/geo+json"
+        fileName.endsWith(".json") -> "application/json"
+        fileName.endsWith(".gpx") -> "application/gpx+xml"
+        fileName.endsWith(".sqlite") -> "application/x-sqlite3"
+        else -> "application/octet-stream"
+    }
+
+    private fun copyToPublicDownloads(context: Context, src: File, relativePath: String): Boolean {
+        return runCatching {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+            resolver.delete(collection, selection, arrayOf(src.name, relativePath))
+
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, src.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeTypeFor(src.name))
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values) ?: return@runCatching false
+            resolver.openOutputStream(uri)?.use { out ->
+                src.inputStream().use { input -> input.copyTo(out) }
+            } ?: return@runCatching false
+
+            val doneValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            resolver.update(uri, doneValues, null, null)
+            true
+        }.getOrDefault(false)
     }
 }

@@ -38,12 +38,13 @@ class JourneyReviewActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnExportJourney).setOnClickListener {
             val jid = selectedJourneyId ?: return@setOnClickListener
-            val exported = JourneyExporter.exportJourney(this, db, jid)
-            Toast.makeText(
-                this,
-                "Exported ${exported.size} files to ${exported.firstOrNull()?.parent}",
-                Toast.LENGTH_LONG
-            ).show()
+            val res = JourneyExporter.exportJourneyWithStatus(this, db, jid)
+            val msg = if (res.publicSavedCount > 0) {
+                "Exported ${res.publicSavedCount} files to ${res.publicDirLabel} (visible in My Files & Windows Explorer)"
+            } else {
+                "Exported ${res.internalFiles.size} files to ${res.internalFiles.firstOrNull()?.parent}"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }
 
         findViewById<Button>(R.id.btnDeleteJourney).setOnClickListener {
