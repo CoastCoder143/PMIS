@@ -1,14 +1,18 @@
 # Project Status (PROJECT_STATUS.md)
 
-**Last Updated:** 2026-12-07  
+**Last Updated:** 2026-12-09  
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-PMIS **v0.6.0** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): adds a bundled offline Singapore (`MCC 525`, `40,117` towers, `645 KB` gzip, OpenCelliD `2026-10-06` CC BY-SA 4.0) cell-tower lookup table plus optional pure-AOSP `LocationManager.NETWORK_PROVIDER` fallback (`gps_passage_v1.3.0`, ideal when tethering the expired-SIM A32 to another phone's hotspot to auto-train offline station Wi-Fi/Cell fingerprints on ride #1), layered on top of `v0.5.0`'s Passive Wi-Fi BSSID scanner, Cellular `CellInfo` logger, `radio_fp_v1.0.0`, and walking-filtered `imu_dwell_v2.1.0`.
+PMIS **v0.7.0** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): incorporates field learnings from the full `2026-12-08` evening-peak **Jurong East (`EW24`) → Pasir Ris (`EW1`)** ride (`63.16 min`, `162 MB` SQLite, `0` dropped samples) — upgrading detectors to **`gps_passage_v1.4.0`** (`125 m` platform radius + `3`-fix canopy-multipath departure guard) and **`imu_dwell_v2.2.0`** (gyro phone-handling dwell hold + magnetometer braking/departure surge gate). Also independently verified **`111 / 111` unique `Wireless@SGx` BSSIDs** (`0` cross-station overlap, `0` randomized MACs) and `25` unique cellular towers (`13` matched offline OpenCelliD `MCC 525`).
 
 ## Completed Work
 - **Repository & Governance:** Initialized Git repo (`main`), Apache-2.0 `LICENSE`, `AGENTS.md`, `DECISIONS.md` (ADR-001 through ADR-010), `ROADMAP.md`, `KNOWN_ISSUES.md` (KI-001 through KI-009), `CHANGELOG.md`, `.gitignore`.
 - **Portable Android Toolchain:** Installed Temurin JDK `17.0.21.1+2`, Android SDK `platforms;android-35` + `build-tools;35.0.0` + `platform-tools` (`adb`), and Gradle `8.10.2` under `%USERPROFILE%\Android\toolchain\`.
+- **PMIS v0.7.0 Field-Calibrated Detector Upgrade & `EW24 → EW1` Analysis (`2026-12-09`):**
+  - Pulled & backed up `2026-12-07`/`2026-12-08` SQLite (`data/field_recordings/sm_a326b_ew24_ew1_20261209/`, gitignored), including full `63.16 min` `EW24 → EW1` ride (`1,632` GPS, `189,473` 50 Hz IMU/stream, `498` Wi-Fi, `1,276` Cell rows, `-8%` battery, `0` drops) and exported fused 24-station timetable (`ew24_to_ew1_timings_20261208.csv`, `60m 34s` in-train).
+  - Verified `Wireless@SGx` per-station uniqueness (`111 / 111` unique enterprise BSSIDs with `0` overlap across `21 / 24` EWL stations + `0` overlap with `EW26–EW24`) and expired-SIM emergency LTE camping across all 4 Singapore telcos including underground `EW17–EW11`.
+  - Upgraded to `gps_passage_v1.4.0` (`125 m` proximity catching `EW2` at `116 m`; `3`-fix departure guard blocking `EW3` canopy multipath blips) and `imu_dwell_v2.2.0` (gyro handling hold + magnetometer braking/departure surge gates).
 - **PMIS v0.6.0 Offline Singapore Cell-DB & AOSP Network Fallback:**
   - Bundled `40,117` Singapore (`MCC 525`) cell towers (`2026-10-06` OpenCelliD, CC BY-SA 4.0) as a `645 KB` gzip asset (`sg_cell_towers_mcc525.csv.gz`) with `OfflineCellTowerLookup` showing instant offline nearest-MRT approximation even before ride #1.
   - Added pure-AOSP `LocationManager.NETWORK_PROVIDER` fallback (`gps_passage_v1.3.0`, active only when GPS is absent `>= 6 s`, accuracy `<= 85 m`, `gps_available=0` provenance) — works over mobile data or Wi-Fi hotspot from another phone and auto-anchors `RadioStationFingerprinter` on sharp (`<= 65 m`) station matches.

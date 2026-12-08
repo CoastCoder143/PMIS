@@ -12,13 +12,13 @@ from typing import Any
 
 from pmis.mrt.network import MrtEdge, MrtNetwork, MrtStation, cpa_passage_fraction, haversine_m
 
-ALGORITHM_VERSION = "gps_passage_v1.2.0"
+ALGORITHM_VERSION = "gps_passage_v1.4.0"
 
 
 @dataclass(frozen=True)
 class GpsDetectorConfig:
-    proximity_radius_m: float = 100.0
-    exit_hysteresis_radius_m: float = 145.0
+    proximity_radius_m: float = 125.0
+    exit_hysteresis_radius_m: float = 175.0
     max_accuracy_m: float = 35.0
     max_location_age_s: float = 5.0
     max_fix_gap_s: float = 5.0
@@ -27,6 +27,8 @@ class GpsDetectorConfig:
     departure_speed_mps: float = 1.6
     min_stationary_duration_s: float = 8.0
     unexpected_stop_min_duration_s: float = 12.0
+    departure_confirm_fixes: int = 3
+    max_departure_accuracy_m: float = 25.0
 
 
 def _interpolate_timestamps(
@@ -143,6 +145,8 @@ def detect_stations_gps(
     best_cpa_obs_ids: list[int] = []
     stationary_start_fix: dict[str, Any] | None = None
     arrival_emitted: bool = False
+    pending_departure_fix: dict[str, Any] | None = None
+    consecutive_departure_fixes: int = 0
     departure_fix: dict[str, Any] | None = None
     zone_fixes: list[dict[str, Any]] = []
 
@@ -168,7 +172,7 @@ def detect_stations_gps(
     def _finalize_active_station(exit_fix: dict[str, Any]) -> None:
         nonlocal active_stn, entry_fix, best_dist_m, best_cpa_utc, best_cpa_ns
         nonlocal best_cpa_uncertainty_s, best_cpa_acc, best_cpa_obs_ids
-        nonlocal stationary_start_fix, arrival_emitted, departure_fix, zone_fixes
+        nonlocal stationary_start_fix, arrival_emitted, pending_departure_fix, consecutive_departure_fixes, departure_fix, zone_fixes
         nonlocal last_station_id, inferred_direction, active_line_code
 
         if active_stn is None or entry_fix is None:
@@ -333,6 +337,8 @@ def detect_stations_gps(
         best_cpa_obs_ids = []
         stationary_start_fix = None
         arrival_emitted = False
+        pending_departure_fix = None
+        consecutive_departure_fixes = 0
         departure_fix = None
         zone_fixes = []
 
@@ -381,6 +387,10 @@ def detect_stations_gps(
                 if speed_f is not None and speed_f <= cfg.stationary_speed_mps:
                     if stationary_start_fix is None:
                         stationary_start_fix = fix
+                    # Guard against canopy multipath departure spikes: reset pending departure if train is stationary again
+                    pending_departure_fix = None
+                    consecutive_departure_fixes = 0
+                    departure_fix = None
                     dwell_s = (int(fix["elapsed_realtime_ns"]) - int(stationary_start_fix["elapsed_realtime_ns"])) / 1e9
                     if not arrival_emitted and dwell_s >= cfg.min_stationary_duration_s:
                         arrival_emitted = True
@@ -403,13 +413,27 @@ def detect_stations_gps(
                                 "source_observation_ids": [int(stationary_start_fix["obs_id"])] if "obs_id" in stationary_start_fix else [],
                             }
                         )
-                elif not is_post_gap and arrival_emitted and departure_fix is None and speed_f is not None and speed_f >= cfg.departure_speed_mps:
-                    departure_fix = fix
+                elif (
+                    not is_post_gap
+                    and arrival_emitted
+                    and departure_fix is None
+                    and speed_f is not None
+                    and speed_f >= cfg.departure_speed_mps
+                    and (not fix.get("is_gnss_available", True) or float(fix.get("accuracy_m") or 0.0) <= cfg.max_departure_accuracy_m)
+                ):
+                    if pending_departure_fix is None:
+                        pending_departure_fix = fix
+                    consecutive_departure_fixes += 1
+                    if consecutive_departure_fixes >= cfg.departure_confirm_fixes:
+                        departure_fix = pending_departure_fix
+                elif departure_fix is None:
+                    pending_departure_fix = None
+                    consecutive_departure_fixes = 0
                 prev_fix = fix
                 continue
             else:
                 if arrival_emitted and departure_fix is None and not is_post_gap and (speed_f is None or speed_f >= cfg.departure_speed_mps):
-                    departure_fix = fix
+                    departure_fix = pending_departure_fix or fix
                 _finalize_active_station(fix)
 
         # Outside any active station zone: check candidate stations first, then full line if none

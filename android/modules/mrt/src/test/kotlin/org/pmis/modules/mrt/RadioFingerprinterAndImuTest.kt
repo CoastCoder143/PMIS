@@ -145,7 +145,7 @@ class RadioFingerprinterAndImuTest {
         val events = det.processBatch(samples) + det.flush()
         val arrivals = events.filter { it.eventType == "imu_stop_arrival" }
         assertEquals(1, arrivals.size)
-        assertEquals("imu_dwell_v2.1.0", arrivals.first().algorithmVersion)
+        assertEquals("imu_dwell_v2.2.0", arrivals.first().algorithmVersion)
     }
 
     @Test
@@ -336,5 +336,84 @@ class RadioFingerprinterAndImuTest {
             activeLineCode = "EWL", lastStationId = "EW26", isImuStopped = false
         )
         assertEquals(0, fp.learnedWifiApCount)
+    }
+
+    @Test
+    fun gpsV14Captures116mPlatformAndBlocksMultipathDepartureBlip() {
+        val net = sampleNetwork()
+        val det = GpsStationPassageDetector(net, initialLineCode = "EWL")
+        val events = mutableListOf<org.pmis.core.DetectedStationEvent>()
+        var tNs = 50_000_000_000L
+        var utc = 1_765_000_000_000L
+        // ~116 m north of EW26 (1.3442 + 0.00104 deg ≈ 115.6 m)
+        val lat116m = 1.3442 + 0.00104
+        val lon = 103.7209
+
+        fun pushFix(spd: Double, acc: Double = 5.0, lat: Double = lat116m) {
+            events += det.processSample(
+                org.pmis.core.LocationSample(
+                    utcEpochMs = utc, elapsedRealtimeNs = tNs, fixElapsedNs = tNs, fixAgeS = 0.1,
+                    latitude = lat, longitude = lon, altitudeM = 15.0, accuracyM = acc,
+                    verticalAccuracyM = 4.0, speedMps = spd, speedAccuracyMps = 0.3,
+                    bearingDeg = 99.0, bearingAccuracyDeg = 5.0, provider = "gps",
+                    isFresh = true, isGnssAvailable = true
+                )
+            )
+            tNs += 1_000_000_000L
+            utc += 1000L
+        }
+
+        // 10 s stopped -> 2-fix canopy multipath spike (4.5 m/s) -> 10 s still stopped -> 3+ real departure fixes
+        repeat(10) { pushFix(0.0) }
+        pushFix(4.5, acc = 5.0)
+        pushFix(3.2, acc = 5.0)
+        repeat(10) { pushFix(0.0) }
+        val expectedDepNs = tNs
+        pushFix(2.1, acc = 5.0)
+        pushFix(4.0, acc = 5.0)
+        pushFix(6.5, acc = 5.0)
+        events += det.flush()
+
+        assertTrue(events.any { it.stationId == "EW26" && it.eventType == "station_arrival" })
+        val deps = events.filter { it.stationId == "EW26" && it.eventType == "station_departure" }
+        assertEquals(1, deps.size)
+        assertEquals(expectedDepNs, deps.first().eventElapsedNs)
+        assertEquals("gps_passage_v1.4.0", deps.first().algorithmVersion)
+    }
+
+    @Test
+    fun imuV22HoldsAcrossGyroHandlingAndCutsDepartureOnMagTractionSurge() {
+        val det = ImuStopDetector()
+        val samples = mutableListOf<MotionSample>()
+        val baseUtc = 1_765_000_000_000L
+        val baseNs = 10_000_000_000L
+
+        fun addSec(sec: Int, linMag: Float, gyroMag: Float, magAmp: Float) {
+            for (k in 0 until 20) {
+                val ns = baseNs + sec * 1_000_000_000L + k * 50_000_000L
+                val utc = baseUtc + sec * 1000L + k * 50L
+                val magVal = if (k % 2 == 0) 45f - magAmp else 45f + magAmp
+                samples += MotionSample("linear_acceleration", utc, ns, linMag, 0f, 0f, 3)
+                samples += MotionSample("gyroscope", utc, ns, gyroMag, 0f, 0f, 3)
+                samples += MotionSample("magnetometer", utc, ns, magVal, 0f, 0f, 3)
+            }
+        }
+
+        // 50 s cruise -> 14 s quiet -> 12 s phone handling (gyro=0.8, low mag) -> 14 s quiet ->
+        // magnetometer traction surge (std=25 uT) while accel stays smooth (0.18) -> 45 s cruise
+        for (s in 0 until 50) addSec(s, 0.45f, 0.05f, 1.5f)
+        for (s in 50 until 64) addSec(s, 0.12f, 0.03f, 0.8f)
+        for (s in 64 until 76) addSec(s, 0.90f, 0.80f, 0.9f)
+        for (s in 76 until 90) addSec(s, 0.12f, 0.03f, 0.8f)
+        for (s in 90 until 95) addSec(s, 0.18f, 0.05f, 25.0f)
+        for (s in 95 until 140) addSec(s, 0.45f, 0.05f, 2.0f)
+
+        val events = det.processBatch(samples) + det.flush()
+        val arr = events.filter { it.eventType == "imu_stop_arrival" }
+        val dep = events.filter { it.eventType == "imu_stop_departure" }
+        assertEquals(1, arr.size)
+        assertEquals(1, dep.size)
+        val durS = (dep.first().eventElapsedNs - arr.first().eventElapsedNs) / 1e9
+        assertTrue("Expected single merged stop ~40s across handling, got $durS", durS in 35.0..45.0)
     }
 }

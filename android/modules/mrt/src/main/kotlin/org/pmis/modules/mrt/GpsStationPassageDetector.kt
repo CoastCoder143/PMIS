@@ -107,8 +107,8 @@ class MrtNetworkGraph(
 }
 
 data class GpsDetectorConfig(
-    val proximityRadiusM: Double = 100.0,
-    val exitHysteresisRadiusM: Double = 145.0,
+    val proximityRadiusM: Double = 125.0,
+    val exitHysteresisRadiusM: Double = 175.0,
     val maxAccuracyM: Double = 35.0,
     val maxNetworkAccuracyM: Double = 85.0,
     val networkFallbackAfterGpsGapS: Double = 6.0,
@@ -118,13 +118,15 @@ data class GpsDetectorConfig(
     val stationarySpeedMps: Double = 1.1,
     val departureSpeedMps: Double = 1.6,
     val minStationaryDurationS: Double = 8.0,
-    val unexpectedStopMinDurationS: Double = 12.0
+    val unexpectedStopMinDurationS: Double = 12.0,
+    val departureConfirmFixes: Int = 3,
+    val maxDepartureAccuracyM: Double = 25.0
 )
 
 /**
  * Pure-Kotlin GPS (+ optional AOSP NETWORK_PROVIDER fallback when GPS is blocked) station passage,
  * arrival, departure, multi-line auto-detect & interchange switcher.
- * Algorithm ID: gps_passage_v1.3.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
+ * Algorithm ID: gps_passage_v1.4.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
  */
 class GpsStationPassageDetector(
     private val network: MrtNetworkGraph,
@@ -134,7 +136,7 @@ class GpsStationPassageDetector(
     private val config: GpsDetectorConfig = GpsDetectorConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "gps_passage_v1.3.0"
+        const val ALGORITHM_VERSION = "gps_passage_v1.4.0"
         const val AUTO_LINE = "AUTO"
     }
 
@@ -162,6 +164,8 @@ class GpsStationPassageDetector(
     private var bestCpaAccM: Double? = null
     private var stationaryStartFix: LocationSample? = null
     private var arrivalEmitted: Boolean = false
+    private var pendingDepartureFix: LocationSample? = null
+    private var consecutiveDepartureFixes: Int = 0
     private var departureFix: LocationSample? = null
     private var outStopStartFix: LocationSample? = null
     private var prevValidFix: LocationSample? = null
@@ -370,6 +374,10 @@ class GpsStationPassageDetector(
                 val spd = fix.speedMps
                 if (spd != null && spd <= config.stationarySpeedMps) {
                     if (stationaryStartFix == null) stationaryStartFix = fix
+                    // Guard against canopy multipath departure spikes: reset pending departure if train is stationary again
+                    pendingDepartureFix = null
+                    consecutiveDepartureFixes = 0
+                    departureFix = null
                     val dwellS = (fix.elapsedRealtimeNs - stationaryStartFix!!.elapsedRealtimeNs) / 1e9
                     if (!arrivalEmitted && dwellS >= config.minStationaryDurationS) {
                         arrivalEmitted = true
@@ -390,15 +398,29 @@ class GpsStationPassageDetector(
                             )
                         )
                     }
-                } else if (!isPostGap && arrivalEmitted && departureFix == null && spd != null && spd >= config.departureSpeedMps) {
-                    departureFix = fix
+                } else if (
+                    !isPostGap &&
+                    arrivalEmitted &&
+                    departureFix == null &&
+                    spd != null &&
+                    spd >= config.departureSpeedMps &&
+                    (!fix.isGnssAvailable || (fix.accuracyM ?: 0.0) <= config.maxDepartureAccuracyM)
+                ) {
+                    if (pendingDepartureFix == null) pendingDepartureFix = fix
+                    consecutiveDepartureFixes++
+                    if (consecutiveDepartureFixes >= config.departureConfirmFixes) {
+                        departureFix = pendingDepartureFix
+                    }
+                } else if (departureFix == null) {
+                    pendingDepartureFix = null
+                    consecutiveDepartureFixes = 0
                 }
                 prevValidFix = fix
                 return emitted
             } else {
                 val exitSpd = fix.speedMps
                 if (arrivalEmitted && departureFix == null && !isPostGap && (exitSpd == null || exitSpd >= config.departureSpeedMps)) {
-                    departureFix = fix
+                    departureFix = pendingDepartureFix ?: fix
                 }
                 emitted.addAll(finalizeActiveStation())
             }
@@ -692,6 +714,8 @@ class GpsStationPassageDetector(
         bestCpaAccM = null
         stationaryStartFix = null
         arrivalEmitted = false
+        pendingDepartureFix = null
+        consecutiveDepartureFixes = 0
         departureFix = null
         return out
     }

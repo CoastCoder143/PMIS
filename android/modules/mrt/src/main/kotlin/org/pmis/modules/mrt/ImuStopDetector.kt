@@ -22,9 +22,15 @@ data class ImuDwellConfig(
     val flatExitMps2: Double = 0.20,
     val medianWindowSeconds: Int = 5,
     val minDwellSeconds: Int = 10,
-    val mergeGapSeconds: Int = 35,
+    val mergeGapSeconds: Int = 30,
     val lpfGravityAlpha: Double = 0.92,
-    val walkingAccelFallbackMps2: Double = 1.15
+    val walkingAccelFallbackMps2: Double = 1.15,
+    val handlingGyroThresholdRadS: Double = 0.35,
+    val handlingMaxMagStdUt: Double = 4.5,
+    val maxHandlingHoldSeconds: Int = 40,
+    val magBrakingBlockStdUt: Double = 5.0,
+    val magDepartureSingleStdUt: Double = 10.0,
+    val magDepartureSustainedStdUt: Double = 6.5
 )
 
 data class LiveImuSummary(
@@ -40,10 +46,13 @@ data class LiveImuSummary(
 /**
  * Adaptive field-calibrated streaming 50 Hz IMU stop/dwell detector + live multi-stream interpreter.
  *
- * Algorithm ID: imu_dwell_v2.1.0
+ * Algorithm ID: imu_dwell_v2.2.0
  * - Stop/dwell detection uses causal 240 s trailing p15-p75 adaptive hysteresis on 1 s bucketed
- *   5 s moving-median |linear_acceleration|, EXCLUDING WALKING/TRANSFER seconds from the trailing
- *   baseline so pre-boarding platform walks do not mask the first station stop.
+ *   5 s moving-median |linear_acceleration|, excluding WALKING/TRANSFER and HANDLING seconds from
+ *   the trailing baseline.
+ * - Cross-checks gyroscope (device handling without traction surge) to avoid splitting station stops
+ *   when the user shifts or checks the phone, and uses magnetometer traction surges to block early
+ *   braking entry and pinpoint departures on smooth departures.
  * - Live multi-stream summary combines linear_acceleration (roughness RMS), gyroscope (handling),
  *   magnetometer (traction motor magnetic load), and hardware step_detector (walking/transfer).
  *
@@ -53,7 +62,7 @@ class ImuStopDetector(
     private val config: ImuDwellConfig = ImuDwellConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "imu_dwell_v2.1.0"
+        const val ALGORITHM_VERSION = "imu_dwell_v2.2.0"
         const val DETECTION_METHOD = "imu_adaptive_linear_accel_hysteresis"
         private const val WALKING_WINDOW_NS = 5_000_000_000L
         private const val WALKING_MIN_STEPS = 2
@@ -67,7 +76,10 @@ class ImuStopDetector(
         val endElapsedNs: Long,
         val meanMag: Double,
         val stdMag: Double,
-        val isWalking: Boolean
+        val gyroMean: Double,
+        val magStd: Double,
+        val isWalking: Boolean,
+        val isHandling: Boolean
     )
 
     private data class DwellWindow(
@@ -105,6 +117,7 @@ class ImuStopDetector(
     private var gyroMagSum = 0.0
     private var gyroCount = 0
     private var lastGyroMeanRadS = 0.0
+    private val gyroBySec = HashMap<Long, Double>()
 
     private var magSecIdx: Long? = null
     private var magSum = 0.0
@@ -112,6 +125,7 @@ class ImuStopDetector(
     private var magCount = 0
     private var lastMagMeanUt = 0.0
     private var lastMagStdUt = 0.0
+    private val magStdBySec = HashMap<Long, Double>()
 
     // Hardware step_detector tracking (for walking / interchange transfer detection)
     private val recentStepTimestampsNs = ArrayDeque<Long>()
@@ -126,6 +140,8 @@ class ImuStopDetector(
     // Hysteresis dwell tracking
     private var inDwell = false
     private var dwellStartIdx = 0
+    private var handlingHoldStreak = 0
+    private var magHighStreak = 0
     private var pendingStop: DwellWindow? = null
 
     private var lastEnterTh = config.warmupEnterMps2
@@ -187,6 +203,21 @@ class ImuStopDetector(
 
     fun flush(): List<DetectedStationEvent> {
         val emitted = mutableListOf<DetectedStationEvent>()
+        gyroSecIdx?.let { sec ->
+            if (gyroCount > 0) {
+                lastGyroMeanRadS = gyroMagSum / gyroCount
+                gyroBySec[sec] = lastGyroMeanRadS
+            }
+        }
+        magSecIdx?.let { sec ->
+            if (magCount > 0) {
+                val mean = magSum / magCount
+                val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
+                lastMagMeanUt = mean
+                lastMagStdUt = sqrt(variance)
+                magStdBySec[sec] = lastMagStdUt
+            }
+        }
         finalizeCurrentBucket()
         while (nextEvalIdx < buckets.size) {
             emitted.addAll(evaluateBucket(nextEvalIdx))
@@ -232,7 +263,12 @@ class ImuStopDetector(
             gyroMagSum += mag
             gyroCount++
         } else if (secIdx > open) {
-            if (gyroCount > 0) lastGyroMeanRadS = gyroMagSum / gyroCount
+            if (gyroCount > 0) {
+                lastGyroMeanRadS = gyroMagSum / gyroCount
+                gyroBySec[open] = lastGyroMeanRadS
+                val cutoff = open - 60L
+                if (gyroBySec.size > 120) gyroBySec.keys.removeAll { it < cutoff }
+            }
             gyroSecIdx = secIdx
             gyroMagSum = mag
             gyroCount = 1
@@ -264,6 +300,9 @@ class ImuStopDetector(
                 val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
                 lastMagMeanUt = mean
                 lastMagStdUt = sqrt(variance)
+                magStdBySec[open] = lastMagStdUt
+                val cutoff = open - 60L
+                if (magStdBySec.size > 120) magStdBySec.keys.removeAll { it < cutoff }
             }
             magSecIdx = secIdx
             magSum = mag
@@ -320,7 +359,18 @@ class ImuStopDetector(
         if (curCount > 0) {
             val mean = curMagSum / curCount
             val variance = (curMagSqSum / curCount - mean * mean).coerceAtLeast(0.0)
-            val walkingBucket = isWalkingAt(curEndElapsedNs) || mean >= config.walkingAccelFallbackMps2
+            val gyroVal = gyroBySec[sec] ?: if (gyroSecIdx == sec && gyroCount > 0) gyroMagSum / gyroCount else lastGyroMeanRadS
+            val magStdVal = magStdBySec[sec] ?: if (magSecIdx == sec && magCount > 0) {
+                val m = magSum / magCount
+                sqrt((magSqSum / magCount - m * m).coerceAtLeast(0.0))
+            } else {
+                lastMagStdUt
+            }
+            val walkingBucket = isWalkingAt(curEndElapsedNs) ||
+                (mean >= config.walkingAccelFallbackMps2 && gyroVal < config.handlingGyroThresholdRadS)
+            val handlingBucket = !walkingBucket &&
+                gyroVal >= config.handlingGyroThresholdRadS &&
+                magStdVal < config.handlingMaxMagStdUt
             buckets.add(
                 SecBucket(
                     secIdx = sec,
@@ -330,7 +380,10 @@ class ImuStopDetector(
                     endElapsedNs = curEndElapsedNs,
                     meanMag = mean,
                     stdMag = sqrt(variance),
-                    isWalking = walkingBucket
+                    gyroMean = gyroVal,
+                    magStd = magStdVal,
+                    isWalking = walkingBucket,
+                    isHandling = handlingBucket
                 )
             )
         }
@@ -374,7 +427,7 @@ class ImuStopDetector(
         val wLo = maxOf(0, idx - config.baselineWindowSeconds + 1)
         val nonWalking = ArrayList<Double>(idx - wLo + 1)
         for (k in wLo..idx) {
-            if (!buckets[k].isWalking) {
+            if (!buckets[k].isWalking && !buckets[k].isHandling) {
                 nonWalking.add(smoothed[k])
             }
         }
@@ -412,14 +465,35 @@ class ImuStopDetector(
         lastEnterTh = enterTh
         lastExitTh = exitTh
 
-        val walkingNow = buckets[idx].isWalking || isWalkingAt(buckets[idx].endElapsedNs)
+        val b = buckets[idx]
+        val walkingNow = b.isWalking || isWalkingAt(b.endElapsedNs)
+        val ms = b.magStd
+        if (ms >= config.magDepartureSustainedStdUt && !b.isHandling) {
+            magHighStreak++
+        } else {
+            magHighStreak = 0
+        }
+        val magSurgeDep = (ms >= config.magDepartureSingleStdUt && !b.isHandling) || magHighStreak >= 2
+        val magActiveBraking = ms >= config.magBrakingBlockStdUt
+
         val emitted = mutableListOf<DetectedStationEvent>()
-        if (!inDwell && !walkingNow && med <= enterTh) {
-            inDwell = true
-            dwellStartIdx = idx
-        } else if (inDwell && (walkingNow || med > exitTh)) {
-            closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
-            inDwell = false
+        if (!inDwell) {
+            if (!walkingNow && !b.isHandling && !magActiveBraking && med <= enterTh) {
+                inDwell = true
+                dwellStartIdx = idx
+                handlingHoldStreak = 0
+            }
+        } else {
+            val durSoFar = (b.endElapsedNs - buckets[dwellStartIdx].startElapsedNs) / 1e9
+            if (b.isHandling) handlingHoldStreak++ else handlingHoldStreak = 0
+            val shouldExit = walkingNow ||
+                (durSoFar >= config.minDwellSeconds && magSurgeDep) ||
+                (med > exitTh && (!b.isHandling || handlingHoldStreak > config.maxHandlingHoldSeconds))
+            if (shouldExit) {
+                closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
+                inDwell = false
+                handlingHoldStreak = 0
+            }
         }
 
         val pending = pendingStop

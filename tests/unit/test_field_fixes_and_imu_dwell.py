@@ -198,7 +198,7 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         append_secs(60, 0.22)
 
         res = detect_imu_dwells(rows)
-        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.1.0")
+        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.2.0")
         self.assertEqual(len(res["dwells"]), 4)
 
     def test_auto_line_detection_and_interchange_switch(self) -> None:
@@ -258,6 +258,85 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         self.assertEqual(len(switches), 1)
         self.assertEqual(switches[0]["supporting_evidence"]["from_line"], "EWL")
         self.assertEqual(switches[0]["supporting_evidence"]["to_line"], "NSL")
+
+    def test_gps_v14_116m_capture_and_multipath_departure_guard(self) -> None:
+        ew2 = self.net.stations["EW2"]
+        lat_116m = ew2.latitude + 0.00104
+        lon = ew2.longitude
+        locs = []
+        t_ns = 10_000_000_000
+        utc = 1_765_000_000_000
+        obs_id = 1
+
+        def add_fix(spd: float, acc: float = 5.0) -> None:
+            nonlocal t_ns, utc, obs_id
+            locs.append({
+                "obs_id": obs_id,
+                "utc_epoch_ms": utc,
+                "elapsed_realtime_ns": t_ns,
+                "fix_age_s": 0.1,
+                "latitude": lat_116m,
+                "longitude": lon,
+                "accuracy_m": acc,
+                "speed_mps": spd,
+                "provider": "gps",
+                "is_fresh": True,
+                "is_gnss_available": True,
+            })
+            obs_id += 1
+            t_ns += 1_000_000_000
+            utc += 1000
+
+        for _ in range(10):
+            add_fix(0.0)
+        # Canopy multipath 2-fix spike then back to 0.0 m/s
+        add_fix(4.5, 5.0)
+        add_fix(3.2, 5.0)
+        for _ in range(10):
+            add_fix(0.0)
+        expected_dep_ns = t_ns
+        add_fix(2.1, 5.0)
+        add_fix(4.0, 5.0)
+        add_fix(6.5, 5.0)
+
+        res = detect_stations_gps(self.net, "EWL", locs)
+        self.assertEqual(res["algorithm_version"], "gps_passage_v1.4.0")
+        deps = [e for e in res["events"] if e["station_id"] == "EW2" and e["event_type"] == "station_departure"]
+        self.assertEqual(len(deps), 1)
+        self.assertEqual(deps[0]["event_elapsed_ns"], expected_dep_ns)
+
+    def test_imu_v22_gyro_handling_hold_and_mag_surge_departure(self) -> None:
+        rows = []
+        base_ns = 10_000_000_000
+        base_utc = 1_765_000_000_000
+
+        def add_sec(sec: int, lin_mag: float, gyro_mag: float, mag_amp: float) -> None:
+            for k in range(20):
+                ns = base_ns + sec * 1_000_000_000 + k * 50_000_000
+                utc = base_utc + sec * 1000 + k * 50
+                mag_val = 45.0 - mag_amp if k % 2 == 0 else 45.0 + mag_amp
+                rows.append({"sensor_type": "linear_acceleration", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": lin_mag, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "gyroscope", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": gyro_mag, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "magnetometer", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": mag_val, "y": 0.0, "z": 0.0})
+
+        for s in range(0, 50):
+            add_sec(s, 0.45, 0.05, 1.5)
+        for s in range(50, 64):
+            add_sec(s, 0.12, 0.03, 0.8)
+        for s in range(64, 76):
+            add_sec(s, 0.90, 0.80, 0.9)
+        for s in range(76, 90):
+            add_sec(s, 0.12, 0.03, 0.8)
+        for s in range(90, 95):
+            add_sec(s, 0.18, 0.05, 25.0)
+        for s in range(95, 140):
+            add_sec(s, 0.45, 0.05, 2.0)
+
+        res = detect_imu_dwells(rows)
+        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.2.0")
+        self.assertEqual(len(res["dwells"]), 1)
+        self.assertGreaterEqual(res["dwells"][0]["dwell_s"], 35.0)
+        self.assertLessEqual(res["dwells"][0]["dwell_s"], 45.0)
 
 
 if __name__ == "__main__":

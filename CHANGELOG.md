@@ -1,5 +1,15 @@
 # Changelog (CHANGELOG.md)
 
+## [0.7.0] - 2026-12-09
+### Added
+- **Canopy-Multipath Departure Guard & 125 m Platform Radius (`gps_passage_v1.4.0`):** Kotlin & Python GPS detectors now widen `proximity_radius_m` to `125.0 m` (`exit_hysteresis_radius_m = 175.0 m`) to capture large interchange platforms like `EW2 Tampines` (`116 m`), and require `3` consecutive moving fixes (`>= 1.6 m/s`, `accuracy <= 25 m`) inside the station zone (resetting if speed drops `<= 1.1 m/s`) so elevated station canopy multipath blips (observed at `EW3–EW6`) never trigger false departures.
+- **Magnetometer-Verified & Gyro-Handling-Tolerant Dwell Detector (`imu_dwell_v2.2.0`):** Kotlin `ImuStopDetector` & Python `detect_imu_dwells` now exclude device-handling seconds (`gyro >= 0.35 rad/s` without traction surge) from the trailing 240 s baseline, hold dwells across up to `40 s` of stationary phone handling without splitting stops (`EW22`, `EW18`, `EW11`), block premature entry during braking (`mag_std >= 5.0 µT`), and cut departures sharply on `10+ µT` magnetometer traction surges.
+- **Unit Tests:** Added Kotlin & Python tests covering 116 m platform capture, canopy multipath departure suppression, gyro-handling hold, and magnetometer traction-surge departure cutting.
+
+### Verified (Field Data — `2026-12-08` `EW24 → EW1`, 63.16 min)
+- Verified `Wireless@SGx` AP BSSID uniqueness across `24` EWL stations (`111 / 111` unique factory MACs with `0` cross-station overlap, `0` randomized MACs, captured across `21 / 24` stations including underground CBD platforms).
+- Verified expired-SIM cellular logger (`1,276` rows, `25` unique CIs across Singtel `525-1`, M1 `525-3`, StarHub `525-5`, SIMBA `525-10`, `13` unique CIs matched to offline OpenCelliD `MCC 525` DB including underground `EW17` & `EW11`).
+
 ## [0.6.0] - 2026-12-07
 ### Added
 - **Bundled Offline Singapore Cell Tower Table (`MCC 525`):** Reproducible builder [build_sg_cell_database.py](tools/import_cell_data/build_sg_cell_database.py) filtering OpenCelliD (`2026-10-06`, CC BY-SA 4.0) to `40,117` Singapore towers (`14,037` within 500 m of an MRT station; `2,830` LTE + `2,912` NR 5G + `34,280` UMTS + `95` GSM) packaged into a `645 KB` offline Android asset (`sg_cell_towers_mcc525.csv.gz`) with `O(1)` `OfflineCellTowerLookup` displaying live approximate location & nearest MRT station on screen.

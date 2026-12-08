@@ -162,7 +162,7 @@ def analyze_motion_segments(motion_rows: list[dict[str, Any]], config: MotionCon
     }
 
 
-IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.1.0"
+IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.2.0"
 
 
 @dataclass(frozen=True)
@@ -182,19 +182,26 @@ class ImuDwellConfig:
     flat_exit_mps2: float = 0.20
     median_window_s: int = 5
     min_dwell_s: float = 10.0
-    merge_gap_s: float = 35.0
+    merge_gap_s: float = 30.0
     lpf_gravity_alpha: float = 0.92
     walking_accel_fallback_mps2: float = 1.15
+    handling_gyro_threshold_rad_s: float = 0.35
+    handling_max_mag_std_ut: float = 4.5
+    max_handling_hold_s: int = 40
+    mag_braking_block_std_ut: float = 5.0
+    mag_departure_single_std_ut: float = 10.0
+    mag_departure_sustained_std_ut: float = 6.5
 
 
 def _adaptive_thresholds(
     smooth: list[float],
     walking_flags: list[bool],
+    handling_flags: list[bool],
     idx: int,
     cfg: ImuDwellConfig,
 ) -> tuple[float, float]:
     w_lo = max(0, idx - cfg.baseline_window_s + 1)
-    win = sorted(smooth[k] for k in range(w_lo, idx + 1) if not walking_flags[k])
+    win = sorted(smooth[k] for k in range(w_lo, idx + 1) if not walking_flags[k] and not handling_flags[k])
     n = len(win)
     if n < cfg.warmup_s:
         return cfg.warmup_enter_mps2, cfg.warmup_exit_mps2
@@ -215,9 +222,10 @@ def detect_imu_dwells(
 ) -> dict[str, Any]:
     """Detect MRT station dwell windows from 50 Hz linear_acceleration (or LPF accelerometer).
 
-    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v2.1.0), calibrated across real SM-A326B rides.
-    Excludes WALKING/TRANSFER seconds (from hardware step_detector or high-accel fallback) from
-    the trailing 240 s adaptive baseline so pre-boarding platform walks do not mask the first stop.
+    Mirrors Android Kotlin ImuStopDetector (imu_dwell_v2.2.0), calibrated across real SM-A326B rides.
+    Excludes WALKING/TRANSFER and HANDLING seconds from the trailing 240 s adaptive baseline,
+    holds stationary dwells across gyro phone-handling without traction surge, and uses
+    magnetometer traction surges to block premature braking entry and pinpoint departures.
     """
     cfg = config or ImuDwellConfig()
     lin_rows = [r for r in motion_rows if r.get("sensor_type") == "linear_acceleration"]
@@ -238,6 +246,20 @@ def detect_imu_dwells(
     mags = np.linalg.norm(dyn_xyz, axis=1)
 
     origin_ns = int(src[0]["elapsed_realtime_ns"])
+    gyro_by_sec: dict[int, list[float]] = {}
+    mag_by_sec: dict[int, list[float]] = {}
+    for r in motion_rows:
+        st = r.get("sensor_type")
+        if st not in ("gyroscope", "magnetometer"):
+            continue
+        sec = (int(r["elapsed_realtime_ns"]) - origin_ns) // 1_000_000_000
+        if sec < 0:
+            continue
+        val_m = float(np.sqrt(float(r["x"]) ** 2 + float(r["y"]) ** 2 + float(r["z"]) ** 2))
+        if st == "gyroscope":
+            gyro_by_sec.setdefault(sec, []).append(val_m)
+        else:
+            mag_by_sec.setdefault(sec, []).append(val_m)
     buckets: list[dict[str, Any]] = []
     cur_sec: int | None = None
     cur_start_u = 0
@@ -263,6 +285,8 @@ def detect_imu_dwells(
             cur_sum += float(mag)
             cur_cnt += 1
         elif sec > cur_sec:
+            g_list = gyro_by_sec.get(cur_sec)
+            m_list = mag_by_sec.get(cur_sec)
             buckets.append({
                 "sec": cur_sec,
                 "start_utc_ms": cur_start_u,
@@ -270,6 +294,8 @@ def detect_imu_dwells(
                 "end_utc_ms": cur_end_u,
                 "end_elapsed_ns": cur_end_e,
                 "mean_mag": cur_sum / cur_cnt,
+                "gyro_mean": float(sum(g_list) / len(g_list)) if g_list else 0.0,
+                "mag_std": float(np.std(m_list)) if m_list and len(m_list) > 2 else 0.0,
             })
             cur_sec = sec
             cur_start_u = cur_end_u = u_ms
@@ -277,6 +303,8 @@ def detect_imu_dwells(
             cur_sum = float(mag)
             cur_cnt = 1
     if cur_sec is not None and cur_cnt > 0:
+        g_list = gyro_by_sec.get(cur_sec)
+        m_list = mag_by_sec.get(cur_sec)
         buckets.append({
             "sec": cur_sec,
             "start_utc_ms": cur_start_u,
@@ -284,11 +312,14 @@ def detect_imu_dwells(
             "end_utc_ms": cur_end_u,
             "end_elapsed_ns": cur_end_e,
             "mean_mag": cur_sum / cur_cnt,
+            "gyro_mean": float(sum(g_list) / len(g_list)) if g_list else 0.0,
+            "mag_std": float(np.std(m_list)) if m_list and len(m_list) > 2 else 0.0,
         })
 
     half = cfg.median_window_s // 2
     smooth: list[float] = []
     walking_flags: list[bool] = []
+    handling_flags: list[bool] = []
     step_ptr = 0
     for i in range(len(buckets)):
         lo = max(0, i - half)
@@ -304,25 +335,57 @@ def detect_imu_dwells(
         while k_ptr < len(step_ns) and step_ns[k_ptr] <= end_ns:
             steps_in_win += 1
             k_ptr += 1
-        is_walk = steps_in_win >= 2 or buckets[i]["mean_mag"] >= cfg.walking_accel_fallback_mps2
+        g_mean = buckets[i]["gyro_mean"]
+        m_std = buckets[i]["mag_std"]
+        is_walk = steps_in_win >= 2 or (
+            buckets[i]["mean_mag"] >= cfg.walking_accel_fallback_mps2
+            and g_mean < cfg.handling_gyro_threshold_rad_s
+        )
+        is_hand = (not is_walk) and g_mean >= cfg.handling_gyro_threshold_rad_s and m_std < cfg.handling_max_mag_std_ut
         walking_flags.append(is_walk)
+        handling_flags.append(is_hand)
 
     raw_dwells: list[tuple[int, int]] = []
     in_dwell = False
     d_start = 0
+    h_streak = 0
+    mag_hi_streak = 0
     for i, val in enumerate(smooth):
-        enter_th, exit_th = _adaptive_thresholds(smooth, walking_flags, i, cfg)
+        enter_th, exit_th = _adaptive_thresholds(smooth, walking_flags, handling_flags, i, cfg)
         walking_now = walking_flags[i]
-        if not in_dwell and not walking_now and val <= enter_th:
-            in_dwell = True
-            d_start = i
-        elif in_dwell and (walking_now or val > exit_th):
-            end_i = i - 1
-            if end_i >= d_start:
-                dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
-                if dur_s >= cfg.min_dwell_s:
-                    raw_dwells.append((d_start, end_i))
-            in_dwell = False
+        handling_now = handling_flags[i]
+        ms = buckets[i]["mag_std"]
+        if ms >= cfg.mag_departure_sustained_std_ut and not handling_now:
+            mag_hi_streak += 1
+        else:
+            mag_hi_streak = 0
+        mag_surge_dep = (ms >= cfg.mag_departure_single_std_ut and not handling_now) or mag_hi_streak >= 2
+        mag_active_braking = ms >= cfg.mag_braking_block_std_ut
+
+        if not in_dwell:
+            if not walking_now and not handling_now and not mag_active_braking and val <= enter_th:
+                in_dwell = True
+                d_start = i
+                h_streak = 0
+        else:
+            dur_so_far = (buckets[i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
+            if handling_now:
+                h_streak += 1
+            else:
+                h_streak = 0
+            should_exit = (
+                walking_now
+                or (dur_so_far >= cfg.min_dwell_s and mag_surge_dep)
+                or (val > exit_th and (not handling_now or h_streak > cfg.max_handling_hold_s))
+            )
+            if should_exit:
+                end_i = i - 1
+                if end_i >= d_start:
+                    dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
+                    if dur_s >= cfg.min_dwell_s:
+                        raw_dwells.append((d_start, end_i))
+                in_dwell = False
+                h_streak = 0
     if in_dwell and buckets:
         end_i = len(buckets) - 1
         dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
