@@ -1,5 +1,11 @@
 # Changelog (CHANGELOG.md)
 
+## [0.9.0] - 2026-12-12
+### Added
+- **Tiny On-Device GBDT IMU Stop Classifier (`imu_ml_gbdt_v1.0.0`):** Trained a 40-tree depth-3 gradient boosted model (`tools/train_imu_ml/train_imu_stop_classifier.py`) across `3,591` GPS-labeled 1 s sensor windows from 5 real `SM-A326B` EWL rides using 14 causal ride-normalized accel/gyro/mag/step features (**mean LORO ROC-AUC `0.9153`, F1 `0.7451`**; `17,288 bytes` pure JSON asset `imu_stop_gbdt_v1.json`). Implemented zero-dependency evaluators in Kotlin (`ImuStopMlModel.kt` + `ImuMlAssetRepository.kt` + `ImuStopDetector.kt`) and Python (`imu_ml_classifier.py`).
+- **Offline Viterbi / HMM Multi-Sensor Fusion (`hmm_fusion_v1.0.0`):** Added `python/pmis/algorithms/hmm_station_matcher.py` and Termux-friendly CLI `tools/export/fuse_journey_hmm.py` jointly fusing ML IMU stops, GPS, Wi-Fi BSSID fingerprints, CellInfo, manual confirmations, and inter-station cycle-time priors (with `step=0` split-dwell self-healing & exact forward-backward confidence margins) — generating `<jid>_hmm_timetable.csv` and PocketPal-ready `<jid>_ride_brief.txt` (`100%` station alignment verified on Dec 8 & Dec 10 rides).
+- **Smart Active Learning Collection (`ActiveCollectionAdvisor`):** Counts learned stationary Wi-Fi APs per station (`RadioStationFingerprinter.wifiApCountForStation`) and keeps prompts silent at well-mapped stations (`>= 3` APs) while triggering opportunistic Wi-Fi scans and an on-screen nudge only at under-mapped stops (`EW16`, `EW4`).
+
 ## [0.8.0] - 2026-12-12
 ### Added
 - **Level-3 Platform Centroids for Mixed-Elevation Interchanges:** `build_mrt_database.py` now uses LTA `RTS_LVL_NU == 3` elevated platform centroids for mixed-elevation interchanges (`EW2`, `EW8`, `EW21`, `CG1`, `NS9`), moving `EW2 Tampines` `171 m` southeast directly onto the EWL platform (`33 m` from Dec 10 stop, `61 m` from Dec 8 stop) while keeping full complex footprints in `mrt_station_footprints.geojson`.

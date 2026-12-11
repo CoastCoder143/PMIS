@@ -517,4 +517,65 @@ class RadioFingerprinterAndImuTest {
         val durS = (dep.first().eventElapsedNs - arr.first().eventElapsedNs) / 1e9
         assertTrue("Expected single merged stop >=38s across quiet-mag vibration, got $durS", durS >= 38.0)
     }
+
+    @Test
+    fun imuMlModelLoadsJsonAndScoresStopVsMove() {
+        val candidates = listOf(
+            java.io.File("../../app/src/main/assets/imu_stop_gbdt_v1.json"),
+            java.io.File("android/app/src/main/assets/imu_stop_gbdt_v1.json"),
+            java.io.File("app/src/main/assets/imu_stop_gbdt_v1.json")
+        )
+        val modelFile = candidates.firstOrNull { it.exists() }
+        assertNotNull("Expected imu_stop_gbdt_v1.json in assets", modelFile)
+        val model = ImuStopMlModel.fromJson(modelFile!!.readText(Charsets.UTF_8))
+        assertEquals("imu_ml_gbdt_v1.0.0", model.modelVersion)
+        assertEquals(14, model.featureNames.size)
+
+        val det = ImuStopDetector(mlModel = model)
+        val samples = mutableListOf<MotionSample>()
+        val baseUtc = 1_765_000_000_000L
+        val baseNs = 10_000_000_000L
+
+        fun addSec(sec: Int, linMag: Float, magAmp: Float) {
+            for (k in 0 until 20) {
+                val ns = baseNs + sec * 1_000_000_000L + k * 50_000_000L
+                val utc = baseUtc + sec * 1000L + k * 50L
+                val magVal = if (k % 2 == 0) 45f - magAmp else 45f + magAmp
+                samples += MotionSample("linear_acceleration", utc, ns, linMag, 0f, 0f, 3)
+                samples += MotionSample("gyroscope", utc, ns, 0.04f, 0f, 0f, 3)
+                samples += MotionSample("magnetometer", utc, ns, magVal, 0f, 0f, 3)
+            }
+        }
+
+        for (s in 0 until 60) addSec(s, 0.48f, 4.0f)
+        for (s in 60 until 88) addSec(s, 0.11f, 0.7f)
+        for (s in 88 until 138) addSec(s, 0.48f, 4.0f)
+
+        val events = det.processBatch(samples) + det.flush()
+        val arr = events.filter { it.eventType == "imu_stop_arrival" }
+        val dep = events.filter { it.eventType == "imu_stop_departure" }
+        assertEquals(1, arr.size)
+        assertEquals(1, dep.size)
+        assertEquals("imu_ml_gbdt_v1.0.0", arr.first().algorithmVersion)
+        assertEquals("imu_ml_gbdt_hysteresis", arr.first().detectionMethod)
+    }
+
+    @Test
+    fun activeCollectionAdvisorFlagsOnlyUnderMappedStations() {
+        val net = sampleNetwork()
+        val advisor = ActiveCollectionAdvisor(net, minWifiApsPerStation = 3)
+        val apCounts = mapOf("EW26" to 6, "EW25" to 2, "EW21" to 4)
+
+        val quietAdvice = advisor.evaluate("EWL", "EW26") { apCounts[it] ?: 0 }
+        assertEquals(2, quietAdvice.mappedStations)
+        assertEquals(3, quietAdvice.totalLineStations)
+        assertFalse(quietAdvice.nextStationNeedsData)
+        assertNull(quietAdvice.promptMessage)
+        assertEquals(listOf("EW25"), quietAdvice.underMappedPreview)
+
+        val needAdvice = advisor.evaluate("EWL", "EW25") { apCounts[it] ?: 0 }
+        assertTrue(needAdvice.nextStationNeedsData)
+        assertEquals("EW25", needAdvice.targetStationId)
+        assertTrue(needAdvice.promptMessage!!.contains("Chinese Garden"))
+    }
 }

@@ -4,9 +4,13 @@
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-PMIS **v0.8.0 (`versionCode=10`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): incorporates 5 field-driven fixes from the `2026-12-10` **Jurong East (`EW24`) → Pasir Ris (`EW1`)** ride (`60.29 min`, `903,328` IMU rows, `1,096` Wi-Fi, `1,133` Cell, `-12%` battery, `0` drops) — LTA level-3 centroids for mixed interchanges (`EW2`), **`radio_fp_v1.2.0`** (`[-25 s, +30 s]` / `125 m` learning + `120 s` cooldown), **`gps_passage_v1.5.0`** (GNSS `0.0 m/s` cold-start displacement fallback), and **`imu_dwell_v2.3.0`** (quiet-magnetometer boarding vibration hold), plus offline `station_wifi_fingerprints` seeded across verified Dec 8 + Dec 10 EWL stops.
+PMIS **v0.9.0 (`versionCode=11`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): adds a **`17.3 KB` pure-JSON on-device GBDT IMU stop classifier (`imu_ml_gbdt_v1.0.0`, LORO ROC-AUC `0.9153`)**, an offline **Viterbi HMM multi-sensor sequence matcher (`hmm_fusion_v1.0.0`)** + Termux-compatible CLI outputting CSV + PocketPal-ready `ride_brief.txt`, and **Smart Active Learning (`ActiveCollectionAdvisor`)** to focus collection only on under-mapped stations (`< 3` Wi-Fi APs).
 
 ## Completed Work
+- **PMIS v0.9.0 On-Device ML + Viterbi HMM + Active Collection (`2026-12-12`):**
+  - Trained & exported `imu_stop_gbdt_v1.json` (`17,288 bytes`, 40 trees, depth 3) on `3,591` GPS-labeled 1 s buckets across 5 real `SM-A326B` rides (mean LORO AUC `0.9153`, F1 `0.7451`; documented in `docs/IMU_ML_BENCHMARK.md`). Implemented pure Kotlin (`ImuStopMlModel.kt`, `ImuMlAssetRepository.kt`) and pure Python (`imu_ml_classifier.py`) evaluators.
+  - Built `hmm_station_matcher.py` (`hmm_fusion_v1.0.0`) + `tools/export/fuse_journey_hmm.py` CLI (verified `100%` station sequence recovery on Dec 8 & Dec 10 rides, bridging `EW16`/`EW4` Wi-Fi gaps cleanly).
+  - Added `ActiveCollectionAdvisor` showing `mapped/total` active line coverage and triggering scans/prompts only for `< 3 APs` stations.
 - **PMIS v0.8.0 Field-Hardened Release & Offline EWL Wi-Fi Seeding (`2026-12-12`):**
   - Updated `build_mrt_database.py` to use LTA `RTS_LVL_NU == 3` elevated platform centroids for mixed interchanges (`EW2`, `EW8`, `EW21`, `CG1`, `NS9`), placing `EW2 Tampines` `33–61 m` from real train stops.
   - Upgraded to `radio_fp_v1.2.0` (`25 s`/`30 s` window, `125 m`/`140 m` gates, `120 s` cooldown, empty-confirm UI guard), `gps_passage_v1.5.0` (cold-start displacement fallback), and `imu_dwell_v2.3.0` (`12 s` quiet-mag hold), and seeded A32 offline `station_wifi_fingerprints` across verified Dec 8 + Dec 10 EWL stations.

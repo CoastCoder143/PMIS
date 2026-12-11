@@ -43,7 +43,8 @@ data class LiveImuSummary(
     val magFieldUt: Double = 0.0,
     val magStdUt: Double = 0.0,
     val magTractionLabel: String = "Idle",
-    val stepCount: Long = 0L
+    val stepCount: Long = 0L,
+    val mlStopProbability: Double? = null
 )
 
 /**
@@ -62,7 +63,8 @@ data class LiveImuSummary(
  * Note: confidenceScore (0.70) is an uncalibrated heuristic score, not a calibrated probability.
  */
 class ImuStopDetector(
-    private val config: ImuDwellConfig = ImuDwellConfig()
+    private val config: ImuDwellConfig = ImuDwellConfig(),
+    private val mlModel: ImuStopMlModel? = null
 ) {
     companion object {
         const val ALGORITHM_VERSION = "imu_dwell_v2.3.0"
@@ -80,6 +82,7 @@ class ImuStopDetector(
         val meanMag: Double,
         val stdMag: Double,
         val gyroMean: Double,
+        val magMean: Double,
         val magStd: Double,
         val isWalking: Boolean,
         val isHandling: Boolean
@@ -129,15 +132,22 @@ class ImuStopDetector(
     private var lastMagMeanUt = 0.0
     private var lastMagStdUt = 0.0
     private val magStdBySec = HashMap<Long, Double>()
+    private val magMeanBySec = HashMap<Long, Double>()
 
     // Hardware step_detector tracking (for walking / interchange transfer detection)
     private val recentStepTimestampsNs = ArrayDeque<Long>()
     private var totalSteps = 0L
     private var latestElapsedNs = 0L
 
-    // Completed 1-second buckets and smoothed series for causal rolling baseline
+    // Completed 1-second buckets and smoothed series for causal rolling baseline & ML classifier
     private val buckets = ArrayList<SecBucket>()
     private val smoothed = ArrayList<Double>()
+    private val mlRawProbs = ArrayList<Double>()
+    private val mlNonWalkMed5 = ArrayList<Double>()
+    private val mlNonWalkStd5 = ArrayList<Double>()
+    private val mlNonWalkMagStd5 = ArrayList<Double>()
+    private val mlMed5History = ArrayList<Double>()
+    private var lastMlStopProb: Double? = null
     private var nextEvalIdx = 0
 
     // Hysteresis dwell tracking
@@ -220,6 +230,7 @@ class ImuStopDetector(
                 val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
                 lastMagMeanUt = mean
                 lastMagStdUt = sqrt(variance)
+                magMeanBySec[sec] = lastMagMeanUt
                 magStdBySec[sec] = lastMagStdUt
             }
         }
@@ -243,6 +254,11 @@ class ImuStopDetector(
         while (recentStepTimestampsNs.isNotEmpty() && nowNs - recentStepTimestampsNs.peekFirst() > WALKING_WINDOW_NS) {
             recentStepTimestampsNs.removeFirst()
         }
+    }
+
+    private fun stepsInWindow(nowNs: Long): Int {
+        pruneOldSteps(nowNs)
+        return recentStepTimestampsNs.size
     }
 
     private fun isWalkingAt(nowNs: Long): Boolean {
@@ -306,9 +322,11 @@ class ImuStopDetector(
                 val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
                 lastMagMeanUt = mean
                 lastMagStdUt = sqrt(variance)
+                magMeanBySec[open] = lastMagMeanUt
                 magStdBySec[open] = lastMagStdUt
                 val cutoff = open - 60L
                 if (magStdBySec.size > 120) magStdBySec.keys.removeAll { it < cutoff }
+                if (magMeanBySec.size > 120) magMeanBySec.keys.removeAll { it < cutoff }
             }
             magSecIdx = secIdx
             magSum = mag
@@ -366,13 +384,17 @@ class ImuStopDetector(
             val mean = curMagSum / curCount
             val variance = (curMagSqSum / curCount - mean * mean).coerceAtLeast(0.0)
             val gyroVal = gyroBySec[sec] ?: if (gyroSecIdx == sec && gyroCount > 0) gyroMagSum / gyroCount else lastGyroMeanRadS
+            val magMeanVal = magMeanBySec[sec] ?: if (magSecIdx == sec && magCount > 0) magSum / magCount else {
+                if (hasSeenMagnetometer) lastMagMeanUt else 45.0
+            }
             val magStdVal = magStdBySec[sec] ?: if (magSecIdx == sec && magCount > 0) {
                 val m = magSum / magCount
                 sqrt((magSqSum / magCount - m * m).coerceAtLeast(0.0))
             } else {
                 lastMagStdUt
             }
-            val walkingBucket = isWalkingAt(curEndElapsedNs) ||
+            val steps5s = stepsInWindow(curEndElapsedNs)
+            val walkingBucket = steps5s >= WALKING_MIN_STEPS ||
                 (mean >= config.walkingAccelFallbackMps2 && gyroVal < config.handlingGyroThresholdRadS)
             val handlingBucket = !walkingBucket &&
                 gyroVal >= config.handlingGyroThresholdRadS &&
@@ -387,11 +409,19 @@ class ImuStopDetector(
                     meanMag = mean,
                     stdMag = sqrt(variance),
                     gyroMean = gyroVal,
+                    magMean = magMeanVal,
                     magStd = magStdVal,
                     isWalking = walkingBucket,
                     isHandling = handlingBucket
                 )
             )
+            if (mlModel != null) {
+                val bIdx = buckets.size - 1
+                val feat = buildCausalMlFeatures(bIdx, steps5s, walkingBucket, handlingBucket)
+                val pStop = mlModel.predictStopProbability(feat)
+                mlRawProbs.add(pStop)
+                lastMlStopProb = pStop
+            }
         }
         curSecIdx = null
         curCount = 0
@@ -425,7 +455,104 @@ class ImuStopDetector(
             magFieldUt = lastMagMeanUt,
             magStdUt = lastMagStdUt,
             magTractionLabel = magLabel,
-            stepCount = totalSteps
+            stepCount = totalSteps,
+            mlStopProbability = lastMlStopProb
+        )
+    }
+
+    private fun medianSlice(start: Int, endInclusive: Int, selector: (SecBucket) -> Double): Double {
+        val len = endInclusive - start + 1
+        val arr = DoubleArray(len) { k -> selector(buckets[start + k]) }
+        arr.sort()
+        val mid = len / 2
+        return if (len % 2 == 1) arr[mid] else 0.5 * (arr[mid - 1] + arr[mid])
+    }
+
+    private fun percentileTrailing(list: List<Double>, q: Double): Double {
+        val lo = maxOf(0, list.size - config.baselineWindowSeconds)
+        val n = list.size - lo
+        if (n <= 0) return 0.0
+        if (n == 1) return list[lo]
+        val arr = DoubleArray(n) { k -> list[lo + k] }
+        arr.sort()
+        val pos = q * (n - 1)
+        val iLo = kotlin.math.floor(pos).toInt()
+        val iHi = kotlin.math.ceil(pos).toInt()
+        if (iLo == iHi) return arr[iLo]
+        val frac = pos - iLo
+        return arr[iLo] * (1.0 - frac) + arr[iHi] * frac
+    }
+
+    private fun buildCausalMlFeatures(
+        idx: Int,
+        steps5s: Int,
+        isWalk: Boolean,
+        isHand: Boolean
+    ): DoubleArray {
+        val lo5 = maxOf(0, idx - 4)
+        val lo11 = maxOf(0, idx - 10)
+        val lm5 = medianSlice(lo5, idx) { it.meanMag }
+        val lm11 = medianSlice(lo11, idx) { it.meanMag }
+        val ls5 = medianSlice(lo5, idx) { it.stdMag }
+        var lmin5 = Double.POSITIVE_INFINITY
+        var msMax5 = 0.0
+        for (k in lo5..idx) {
+            val bk = buckets[k]
+            if (bk.meanMag < lmin5) lmin5 = bk.meanMag
+            if (bk.magStd > msMax5) msMax5 = bk.magStd
+        }
+        val gm5 = medianSlice(lo5, idx) { it.gyroMean }
+        val ms5 = medianSlice(lo5, idx) { it.magStd }
+        var md5 = 0.0
+        for (k in maxOf(1, idx - 4)..idx) {
+            val d = kotlin.math.abs(buckets[k].magMean - buckets[k - 1].magMean)
+            if (d > md5) md5 = d
+        }
+
+        if (!isWalk && !isHand) {
+            mlNonWalkMed5.add(lm5)
+            mlNonWalkStd5.add(ls5)
+            mlNonWalkMagStd5.add(ms5)
+            if (mlNonWalkMed5.size > 480) {
+                mlNonWalkMed5.removeAt(0)
+                mlNonWalkStd5.removeAt(0)
+                mlNonWalkMagStd5.removeAt(0)
+            }
+        }
+        val p15: Double
+        val p75: Double
+        val sp75: Double
+        val mp75: Double
+        if (mlNonWalkMed5.size >= 30) {
+            p15 = percentileTrailing(mlNonWalkMed5, 0.15)
+            p75 = percentileTrailing(mlNonWalkMed5, 0.75)
+            sp75 = percentileTrailing(mlNonWalkStd5, 0.75)
+            mp75 = percentileTrailing(mlNonWalkMagStd5, 0.75)
+        } else {
+            p15 = 0.12
+            p75 = 0.38
+            sp75 = 0.20
+            mp75 = 2.5
+        }
+        val prev5 = if (mlMed5History.size >= 5) mlMed5History[mlMed5History.size - 5] else lm5
+        mlMed5History.add(lm5)
+        if (mlMed5History.size > 16) mlMed5History.removeAt(0)
+
+        return doubleArrayOf(
+            (lm5 - p15) / maxOf(0.05, p75 - p15),
+            lm5 / maxOf(0.05, p75),
+            (lm11 - p15) / maxOf(0.05, p75 - p15),
+            lm5,
+            ls5 / maxOf(0.03, sp75),
+            lmin5 / maxOf(0.05, p75),
+            (lm5 - prev5) / maxOf(0.05, p75),
+            gm5,
+            if (isHand) 1.0 else 0.0,
+            ms5,
+            msMax5,
+            ms5 / maxOf(0.5, mp75),
+            md5,
+            steps5s.toDouble()
         )
     }
 
@@ -473,6 +600,40 @@ class ImuStopDetector(
 
         val b = buckets[idx]
         val walkingNow = b.isWalking || isWalkingAt(b.endElapsedNs)
+        val emitted = mutableListOf<DetectedStationEvent>()
+
+        if (mlModel != null && idx < mlRawProbs.size) {
+            val pLo = maxOf(0, idx - half)
+            val pHi = minOf(mlRawProbs.size - 1, idx + half)
+            val pWin = DoubleArray(pHi - pLo + 1) { k -> mlRawProbs[pLo + k] }
+            pWin.sort()
+            val pSmooth = if (pWin.size % 2 == 1) pWin[pWin.size / 2] else 0.5 * (pWin[pWin.size / 2 - 1] + pWin[pWin.size / 2])
+
+            if (!inDwell) {
+                if (!walkingNow && pSmooth >= mlModel.enterProb) {
+                    inDwell = true
+                    dwellStartIdx = idx
+                    handlingHoldStreak = 0
+                    quietVibHoldStreak = 0
+                }
+            } else if (walkingNow || pSmooth < mlModel.exitProb) {
+                closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
+                inDwell = false
+                handlingHoldStreak = 0
+                quietVibHoldStreak = 0
+            }
+
+            val pending = pendingStop
+            if (pending != null && !inDwell) {
+                val gapS = buckets[idx].secIdx - pending.endSecIdx
+                if (gapS >= mlModel.mergeGapSeconds) {
+                    emitted.addAll(emitDwellEvents(pending))
+                    pendingStop = null
+                }
+            }
+            return emitted
+        }
+
         val ms = b.magStd
         if (ms >= config.magDepartureSustainedStdUt && !b.isHandling) {
             magHighStreak++
@@ -482,7 +643,6 @@ class ImuStopDetector(
         val magSurgeDep = (ms >= config.magDepartureSingleStdUt && !b.isHandling) || magHighStreak >= 2
         val magActiveBraking = ms >= config.magBrakingBlockStdUt
 
-        val emitted = mutableListOf<DetectedStationEvent>()
         if (!inDwell) {
             if (!walkingNow && !b.isHandling && !magActiveBraking && med <= enterTh) {
                 inDwell = true
@@ -527,8 +687,9 @@ class ImuStopDetector(
         if (endIdx < dwellStartIdx || dwellStartIdx < 0 || endIdx >= buckets.size) return null
         val first = buckets[dwellStartIdx]
         val last = buckets[endIdx]
+        val minS = mlModel?.minDwellSeconds ?: config.minDwellSeconds
         val durS = (last.endElapsedNs - first.startElapsedNs) / 1_000_000_000.0
-        if (durS < config.minDwellSeconds) return null
+        if (durS < minS) return null
         var sum = 0.0
         for (i in dwellStartIdx..endIdx) sum += buckets[i].meanMag
         return DwellWindow(
@@ -550,7 +711,8 @@ class ImuStopDetector(
             return emptyList()
         }
         val gapS = dwell.startSecIdx - prev.endSecIdx
-        if (gapS < config.mergeGapSeconds) {
+        val mergeS = mlModel?.mergeGapSeconds ?: config.mergeGapSeconds
+        if (gapS < mergeS) {
             pendingStop = DwellWindow(
                 startSecIdx = prev.startSecIdx,
                 endSecIdx = dwell.endSecIdx,
@@ -571,12 +733,15 @@ class ImuStopDetector(
         detectedStopCount++
         val dwellS = (dwell.endElapsedNs - dwell.startElapsedNs) / 1_000_000_000.0
         val meanAccel = dwell.magSum / maxOf(1, dwell.bucketCount)
+        val algoVer = mlModel?.modelVersion ?: ALGORITHM_VERSION
+        val method = if (mlModel != null) "imu_ml_gbdt_hysteresis" else DETECTION_METHOD
         val evidence = String.format(
             Locale.US,
-            """{"dwell_s":%.2f,"mean_linear_accel_mps2":%.3f,"stop_index":%d}""",
+            """{"dwell_s":%.2f,"mean_linear_accel_mps2":%.3f,"stop_index":%d,"mode":"%s"}""",
             dwellS,
             meanAccel,
-            detectedStopCount
+            detectedStopCount,
+            if (mlModel != null) "ml_gbdt" else "heuristic"
         )
         return listOf(
             DetectedStationEvent(
@@ -585,12 +750,12 @@ class ImuStopDetector(
                 eventUtcMs = dwell.startUtcMs,
                 eventElapsedNs = dwell.startElapsedNs,
                 timestampUncertaintyS = 2.0,
-                detectionMethod = DETECTION_METHOD,
+                detectionMethod = method,
                 supportingEvidenceJson = evidence,
                 confidenceLevel = DetectionConfidence.PROBABLE,
-                confidenceScore = 0.70,
+                confidenceScore = if (mlModel != null) 0.78 else 0.70,
                 gpsAvailable = false,
-                algorithmVersion = ALGORITHM_VERSION
+                algorithmVersion = algoVer
             ),
             DetectedStationEvent(
                 stationId = null,
@@ -598,12 +763,12 @@ class ImuStopDetector(
                 eventUtcMs = dwell.endUtcMs,
                 eventElapsedNs = dwell.endElapsedNs,
                 timestampUncertaintyS = 2.0,
-                detectionMethod = DETECTION_METHOD,
+                detectionMethod = method,
                 supportingEvidenceJson = evidence,
                 confidenceLevel = DetectionConfidence.PROBABLE,
-                confidenceScore = 0.70,
+                confidenceScore = if (mlModel != null) 0.78 else 0.70,
                 gpsAvailable = false,
-                algorithmVersion = ALGORITHM_VERSION
+                algorithmVersion = algoVer
             )
         )
     }

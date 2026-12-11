@@ -16,12 +16,14 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import org.pmis.core.GeoMath
+import org.pmis.modules.mrt.ActiveCollectionAdvisor
 import org.pmis.modules.mrt.GpsStationPassageDetector
 import org.pmis.modules.mrt.ImuStopDetector
 import org.pmis.modules.mrt.MrtNetworkGraph
 import org.pmis.modules.mrt.OfflineCellEstimate
 import org.pmis.modules.mrt.OfflineCellTowerLookup
 import org.pmis.modules.mrt.RadioStationFingerprinter
+import org.pmis.storage.ImuMlAssetRepository
 import org.pmis.storage.MrtAssetRepository
 import org.pmis.storage.PmisDatabaseHelper
 import org.pmis.storage.SgCellAssetRepository
@@ -65,6 +67,8 @@ class MrtRecordingService : Service() {
     private var detector: GpsStationPassageDetector? = null
     private var imuStopDetector: ImuStopDetector? = null
     private var radioFingerprinter: RadioStationFingerprinter? = null
+    private var activeAdvisor: ActiveCollectionAdvisor? = null
+    private var lastActiveScanTargetId: String? = null
     private var networkGraph: MrtNetworkGraph? = null
     private var stationaryNearStationId: String? = null
     private var stationaryNearSinceNs: Long = 0L
@@ -217,6 +221,7 @@ class MrtRecordingService : Service() {
         stationaryNearStationId = null
         stationaryNearSinceNs = 0L
         lastDwellAnchorNs = 0L
+        lastActiveScanTargetId = null
         wasImuStationary = false
 
         val notif = buildNotification("Starting $lineCode recording...", lastBatteryPct)
@@ -234,8 +239,10 @@ class MrtRecordingService : Service() {
         val net = MrtAssetRepository.loadNetwork(this)
         networkGraph = net
         offlineCellLookup = SgCellAssetRepository.loadLookup(this, net)
+        val mlModel = ImuMlAssetRepository.loadModel(this)
         detector = GpsStationPassageDetector(net, lineCode, direction, boardingId)
-        imuStopDetector = ImuStopDetector()
+        imuStopDetector = ImuStopDetector(mlModel = mlModel)
+        activeAdvisor = ActiveCollectionAdvisor(net)
         db.pruneInvalidRadioFingerprints()
         radioFingerprinter = RadioStationFingerprinter(
             network = net,
@@ -505,6 +512,26 @@ class MrtRecordingService : Service() {
                 putExtra("mag_ut", live.magFieldUt)
                 putExtra("mag_std_ut", live.magStdUt)
                 putExtra("mag_traction_label", live.magTractionLabel)
+                live.mlStopProbability?.let { putExtra("ml_stop_prob", it) }
+            }
+            val adv = activeAdvisor?.evaluate(
+                activeLineCode = detector?.activeLineCode,
+                currentOrNextStationId = detector?.nextExpectedStationId() ?: detector?.lastStationId,
+                apCountLookup = { sid -> radioFingerprinter?.wifiApCountForStation(sid) ?: 0 }
+            )
+            if (adv != null) {
+                putExtra("active_line_mapped", adv.mappedStations)
+                putExtra("active_line_total", adv.totalLineStations)
+                putExtra("active_under_preview", adv.underMappedPreview.joinToString(", "))
+                putExtra("active_needs_data", adv.nextStationNeedsData)
+                adv.promptMessage?.let { putExtra("active_prompt", it) }
+                val tgtId = adv.targetStationId
+                if (adv.nextStationNeedsData && tgtId != null && tgtId != lastActiveScanTargetId &&
+                    (imuStopDetector?.isCurrentlyStationary == true || lastSpeedMps == null || lastSpeedMps!! <= 4.0)
+                ) {
+                    lastActiveScanTargetId = tgtId
+                    wifiCollector?.triggerOpportunisticScan()
+                }
             }
             lastBatteryPct?.let { putExtra("battery_pct", it) }
         })

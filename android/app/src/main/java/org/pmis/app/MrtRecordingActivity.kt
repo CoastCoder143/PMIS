@@ -256,6 +256,12 @@ class MrtRecordingActivity : AppCompatActivity() {
         val magUt = intent.getDoubleExtra("mag_ut", 0.0)
         val magStd = intent.getDoubleExtra("mag_std_ut", 0.0)
         val magLabel = intent.getStringExtra("mag_traction_label") ?: "Idle"
+        val mlStopProb = if (intent.hasExtra("ml_stop_prob")) intent.getDoubleExtra("ml_stop_prob", 0.0) else null
+        val activeMapped = intent.getIntExtra("active_line_mapped", 0)
+        val activeTotal = intent.getIntExtra("active_line_total", 0)
+        val activeUnder = intent.getStringExtra("active_under_preview").orEmpty()
+        val activeNeedsData = intent.getBooleanExtra("active_needs_data", false)
+        val activePrompt = intent.getStringExtra("active_prompt")
         val bat = if (intent.hasExtra("battery_pct")) "${intent.getFloatExtra("battery_pct", 0f).toInt()}%" else "--"
 
         val satDiag = when {
@@ -295,7 +301,15 @@ class MrtRecordingActivity : AppCompatActivity() {
             appendLine("Cellular: $cellStatus ($cellPolls polls)")
             appendLine(cellDbLine)
             appendLine("Radio Map: $learnedStns stns ($learnedAps APs, $learnedCells towers) | Matches: $radioMatches")
-            appendLine("Motion: $motionState | Steps: $steps")
+            if (activeTotal > 0) {
+                val underStr = if (activeUnder.isNotBlank()) " | Needs: $activeUnder" else " ✓"
+                appendLine("Active Map: $activeMapped/$activeTotal $activeLine ready$underStr")
+            }
+            if (activeNeedsData && !activePrompt.isNullOrBlank()) {
+                appendLine(activePrompt)
+            }
+            val mlTag = mlStopProb?.let { " (ML ${(it * 100).toInt()}%)" } ?: ""
+            appendLine("Motion: $motionState$mlTag | Steps: $steps")
             appendLine("Roughness: ${"%.3f".format(roughRms)} m/s² ($roughLabel)")
             appendLine("Magnetics: ${"%.0f".format(magUt)} µT (σ=${"%.1f".format(magStd)} — $magLabel)")
             appendLine("IMU: $samples samples (~${"%.1f".format(accelHz)} Hz accel)")

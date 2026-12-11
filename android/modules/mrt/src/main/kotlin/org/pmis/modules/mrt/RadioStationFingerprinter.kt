@@ -117,6 +117,7 @@ class RadioStationFingerprinter(
     // bssid -> (stationId -> fp)
     private val wifiIndex = HashMap<String, MutableMap<String, MutableWifiFp>>()
     private val mobileHotspotBssids = HashSet<String>()
+    private val stationWifiCounts = HashMap<String, Int>()
 
     // cellKey -> (stationId -> fp)
     private val cellIndex = HashMap<String, MutableMap<String, MutableCellFp>>()
@@ -192,6 +193,9 @@ class RadioStationFingerprinter(
         activeAnchorStationId = null
         activeAnchorUntilNs = 0L
     }
+
+    /** Returns count of clean stationary non-hotspot Wi-Fi APs currently indexed for [stationId]. */
+    fun wifiApCountForStation(stationId: String): Int = stationWifiCounts[stationId] ?: 0
 
     /**
      * Anchor a known station (from GPS arrival, manual confirm, or boarding selection) so nearby
@@ -318,17 +322,24 @@ class RadioStationFingerprinter(
 
     private fun recomputeCounts() {
         val stations = HashSet<String>()
+        val perStationWifi = HashMap<String, Int>()
         var validWifi = 0
         for ((bssid, stnMap) in wifiIndex) {
             if (bssid in mobileHotspotBssids) continue
             validWifi++
             stations.addAll(stnMap.keys)
+            if (stnMap.size == 1) {
+                val sid = stnMap.keys.first()
+                perStationWifi[sid] = (perStationWifi[sid] ?: 0) + 1
+            }
         }
         var validCell = 0
         for ((_, stnMap) in cellIndex) {
             validCell++
             stations.addAll(stnMap.keys)
         }
+        stationWifiCounts.clear()
+        stationWifiCounts.putAll(perStationWifi)
         learnedWifiApCount = validWifi
         learnedCellTowerCount = validCell
         learnedStationCount = stations.size
