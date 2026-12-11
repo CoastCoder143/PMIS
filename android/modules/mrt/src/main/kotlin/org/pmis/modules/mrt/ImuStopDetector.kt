@@ -30,7 +30,10 @@ data class ImuDwellConfig(
     val maxHandlingHoldSeconds: Int = 40,
     val magBrakingBlockStdUt: Double = 5.0,
     val magDepartureSingleStdUt: Double = 10.0,
-    val magDepartureSustainedStdUt: Double = 6.5
+    val magDepartureSustainedStdUt: Double = 6.5,
+    val quietMagMaxStdUt: Double = 2.5,
+    val quietMagExitBoostMps2: Double = 0.18,
+    val maxQuietVibHoldSeconds: Int = 12
 )
 
 data class LiveImuSummary(
@@ -46,7 +49,7 @@ data class LiveImuSummary(
 /**
  * Adaptive field-calibrated streaming 50 Hz IMU stop/dwell detector + live multi-stream interpreter.
  *
- * Algorithm ID: imu_dwell_v2.2.0
+ * Algorithm ID: imu_dwell_v2.3.0
  * - Stop/dwell detection uses causal 240 s trailing p15-p75 adaptive hysteresis on 1 s bucketed
  *   5 s moving-median |linear_acceleration|, excluding WALKING/TRANSFER and HANDLING seconds from
  *   the trailing baseline.
@@ -62,7 +65,7 @@ class ImuStopDetector(
     private val config: ImuDwellConfig = ImuDwellConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "imu_dwell_v2.2.0"
+        const val ALGORITHM_VERSION = "imu_dwell_v2.3.0"
         const val DETECTION_METHOD = "imu_adaptive_linear_accel_hysteresis"
         private const val WALKING_WINDOW_NS = 5_000_000_000L
         private const val WALKING_MIN_STEPS = 2
@@ -141,7 +144,9 @@ class ImuStopDetector(
     private var inDwell = false
     private var dwellStartIdx = 0
     private var handlingHoldStreak = 0
+    private var quietVibHoldStreak = 0
     private var magHighStreak = 0
+    private var hasSeenMagnetometer = false
     private var pendingStop: DwellWindow? = null
 
     private var lastEnterTh = config.warmupEnterMps2
@@ -276,6 +281,7 @@ class ImuStopDetector(
     }
 
     private fun ingestMag(sample: MotionSample) {
+        hasSeenMagnetometer = true
         val origin = originElapsedNs ?: sample.elapsedRealtimeNs.also { originElapsedNs = it }
         if (sample.elapsedRealtimeNs < origin) return
         val secIdx = (sample.elapsedRealtimeNs - origin) / 1_000_000_000L
@@ -482,17 +488,27 @@ class ImuStopDetector(
                 inDwell = true
                 dwellStartIdx = idx
                 handlingHoldStreak = 0
+                quietVibHoldStreak = 0
             }
         } else {
             val durSoFar = (b.endElapsedNs - buckets[dwellStartIdx].startElapsedNs) / 1e9
             if (b.isHandling) handlingHoldStreak++ else handlingHoldStreak = 0
+            val quietVib = hasSeenMagnetometer &&
+                !b.isHandling &&
+                ms < config.quietMagMaxStdUt &&
+                med <= exitTh + config.quietMagExitBoostMps2
+            if (quietVib && med > exitTh) quietVibHoldStreak++ else quietVibHoldStreak = 0
+            val accelExit = med > exitTh &&
+                (!b.isHandling || handlingHoldStreak > config.maxHandlingHoldSeconds) &&
+                (!quietVib || quietVibHoldStreak > config.maxQuietVibHoldSeconds)
             val shouldExit = walkingNow ||
                 (durSoFar >= config.minDwellSeconds && magSurgeDep) ||
-                (med > exitTh && (!b.isHandling || handlingHoldStreak > config.maxHandlingHoldSeconds))
+                accelExit
             if (shouldExit) {
                 closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
                 inDwell = false
                 handlingHoldStreak = 0
+                quietVibHoldStreak = 0
             }
         }
 

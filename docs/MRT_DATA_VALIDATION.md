@@ -1,6 +1,6 @@
 # Singapore MRT Reference Database Validation (`MRT_DATA_VALIDATION.md`)
 
-**Validated At (UTC):** 2026-12-06T15:18:10.522634+00:00  
+**Validated At (UTC):** 2026-12-11T17:05:17.581211+00:00  
 **Dataset Version:** `2026.12.03-lta-sep2026`  
 **Validation Result:** **PASS (0 critical errors)**
 

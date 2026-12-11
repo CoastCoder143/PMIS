@@ -149,8 +149,12 @@ class MrtRecordingActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnManualConfirm).setOnClickListener {
             val boardIdx = spinnerBoarding.selectedItemPosition
-            val stnId = if (boardIdx > 0) stationIds[boardIdx] else null
-            val label = if (boardIdx > 0) stationLabels[boardIdx] else "Unlabelled mark"
+            if (boardIdx <= 0) {
+                Toast.makeText(this, "Select a station first, or tap Confirm Next", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val stnId = stationIds[boardIdx]
+            val label = stationLabels[boardIdx]
             startService(Intent(this, MrtRecordingService::class.java).apply {
                 action = MrtRecordingService.ACTION_MANUAL_CONFIRM
                 putExtra(MrtRecordingService.EXTRA_STATION_ID, stnId)

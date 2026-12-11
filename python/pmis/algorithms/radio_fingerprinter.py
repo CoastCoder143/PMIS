@@ -1,6 +1,6 @@
 """Self-learning offline Wi-Fi BSSID + Cellular CellInfo MRT station fingerprinter.
 
-Algorithm ID: radio_fp_v1.0.0 (mirrors Android Kotlin RadioStationFingerprinter.kt).
+Algorithm ID: radio_fp_v1.2.0 (mirrors Android Kotlin RadioStationFingerprinter.kt).
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-ALGORITHM_VERSION = "radio_fp_v1.0.0"
+ALGORITHM_VERSION = "radio_fp_v1.2.0"
 
 HOTSPOT_SSID_KEYWORDS = (
     "iphone",
@@ -25,6 +25,36 @@ HOTSPOT_SSID_KEYWORDS = (
     "vivo",
     "realme",
     "ipad",
+    "huawei",
+    "honor",
+    "nothing phone",
+    "carplay",
+    "direct-",
+)
+
+DASHCAM_SSID_KEYWORDS = (
+    "blackvue",
+    "z380pro",
+    "70mai",
+    "ddpai",
+    "thinkware",
+    "iroad",
+    "viofo",
+    "marbella",
+    "garmin dash",
+    "dashcam",
+    "nextbase",
+    "transcend_dp",
+)
+
+FIXED_INFRA_SSID_KEYWORDS = (
+    "wireless@sgx",
+    "wireless@sg",
+    "smrt",
+    "sbs transit",
+    "sbst",
+    "lta",
+    "mrt",
 )
 
 
@@ -44,11 +74,44 @@ def canonical_cell_key(obs: dict[str, Any]) -> str | None:
     return None
 
 
+def is_locally_administered_mac(bssid: str | None) -> bool:
+    if not bssid:
+        return False
+    try:
+        first_byte = int(str(bssid).strip().split(":", 1)[0], 16)
+        return (first_byte & 0x02) != 0
+    except ValueError:
+        return False
+
+
 def is_likely_hotspot_ssid(ssid: str | None) -> bool:
     if not ssid:
         return False
     low = ssid.lower()
     return any(k in low for k in HOTSPOT_SSID_KEYWORDS)
+
+
+def is_likely_dashcam_ssid(ssid: str | None) -> bool:
+    if not ssid:
+        return False
+    low = ssid.lower()
+    return any(k in low for k in DASHCAM_SSID_KEYWORDS)
+
+
+def is_fixed_infrastructure_ssid(ssid: str | None) -> bool:
+    if not ssid:
+        return False
+    low = ssid.lower()
+    return any(k in low for k in FIXED_INFRA_SSID_KEYWORDS)
+
+
+def is_excluded_wifi_ap(bssid: str | None, ssid: str | None) -> bool:
+    return (
+        not bssid
+        or is_locally_administered_mac(bssid)
+        or is_likely_hotspot_ssid(ssid)
+        or is_likely_dashcam_ssid(ssid)
+    )
 
 
 def build_station_fingerprints(
@@ -67,6 +130,8 @@ def build_station_fingerprints(
         by_bssid: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for o in obs_list:
             if int(o["rssi_dbm"]) < min_wifi_rssi_dbm:
+                continue
+            if is_excluded_wifi_ap(o.get("bssid"), o.get("ssid")):
                 continue
             by_bssid[str(o["bssid"]).lower()].append(o)
         for bssid, rows in by_bssid.items():
@@ -157,7 +222,7 @@ def match_radio_snapshot(
     seen_bssids: set[str] = set()
     for o in wifi_obs:
         b = str(o["bssid"]).lower()
-        if b in seen_bssids or b in hotspot_bssids or is_likely_hotspot_ssid(o.get("ssid")):
+        if b in seen_bssids or b in hotspot_bssids or is_excluded_wifi_ap(b, o.get("ssid")):
             continue
         seen_bssids.add(b)
         fps = wifi_idx.get(b)
@@ -168,7 +233,12 @@ def match_radio_snapshot(
         rssi_bonus = max(0, min(45, rssi + 95)) / 45.0
         diff_pen = min(0.45, abs(rssi - float(fp["avg_rssi_dbm"])) / 30.0)
         sample_boost = 1.15 if int(fp.get("sample_count", 1)) >= 2 else 1.0
-        score = max(0.25, (0.65 + 0.85 * rssi_bonus) - diff_pen) * sample_boost
+        infra_boost = (
+            1.35
+            if is_fixed_infrastructure_ssid(o.get("ssid")) or is_fixed_infrastructure_ssid(fp.get("ssid"))
+            else 1.0
+        )
+        score = max(0.25, (0.65 + 0.85 * rssi_bonus) - diff_pen) * sample_boost * infra_boost
         wifi_scores[fp["station_id"]] += score
         wifi_counts[fp["station_id"]] += 1
 

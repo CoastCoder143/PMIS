@@ -1,4 +1,4 @@
-"""Tests for Wi-Fi/Cell radio fingerprinting (radio_fp_v1.0.0) and SQLite v2 radio tables."""
+"""Tests for Wi-Fi/Cell radio fingerprinting (radio_fp_v1.2.0) and SQLite v2 radio tables."""
 
 from __future__ import annotations
 
@@ -21,16 +21,18 @@ class RadioFingerprinterAndStoreTest(unittest.TestCase):
                 (
                     "EW26",
                     [
-                        {"bssid": "aa:aa:aa:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -62},
-                        {"bssid": "aa:aa:aa:00:00:02", "ssid": "SMRT-EW26", "rssi_dbm": -67},
-                        {"bssid": "ff:ff:ff:99:99:99", "ssid": "Commuter-Hotspot", "rssi_dbm": -55},
+                        {"bssid": "2c:4f:52:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -62},
+                        {"bssid": "2c:4f:52:00:00:02", "ssid": "SMRT-EW26", "rssi_dbm": -67},
+                        {"bssid": "00:11:22:99:99:99", "ssid": "Commuter-Router", "rssi_dbm": -55},
+                        {"bssid": "ae:6d:ac:3b:65:5b", "ssid": None, "rssi_dbm": -51},
+                        {"bssid": "00:25:42:eb:5a:3e", "ssid": "BlackVue590X", "rssi_dbm": -75},
                     ],
                 ),
                 (
                     "EW25",
                     [
-                        {"bssid": "bb:bb:bb:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -63},
-                        {"bssid": "ff:ff:ff:99:99:99", "ssid": "Commuter-Hotspot", "rssi_dbm": -56},
+                        {"bssid": "6c:ab:05:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -63},
+                        {"bssid": "00:11:22:99:99:99", "ssid": "Commuter-Router", "rssi_dbm": -56},
                     ],
                 ),
             ],
@@ -43,13 +45,18 @@ class RadioFingerprinterAndStoreTest(unittest.TestCase):
         )
         self.assertEqual(fps["algorithm_version"], ALGORITHM_VERSION)
 
+        # Locally-administered MACs & dashcams must never be stored
+        stored_bssids = {r["bssid"] for r in fps["wifi_fingerprints"]}
+        self.assertNotIn("ae:6d:ac:3b:65:5b", stored_bssids)
+        self.assertNotIn("00:25:42:eb:5a:3e", stored_bssids)
+
         # Moving hotspot seen at both EW26 & EW25 must be flagged
-        hotspot_rows = [r for r in fps["wifi_fingerprints"] if r["bssid"] == "ff:ff:ff:99:99:99"]
+        hotspot_rows = [r for r in fps["wifi_fingerprints"] if r["bssid"] == "00:11:22:99:99:99"]
         self.assertTrue(all(r["is_mobile_hotspot"] for r in hotspot_rows))
 
         # Hotspot alone must not match
         no_match = match_radio_snapshot(
-            wifi_obs=[{"bssid": "ff:ff:ff:99:99:99", "ssid": "Commuter-Hotspot", "rssi_dbm": -52}],
+            wifi_obs=[{"bssid": "00:11:22:99:99:99", "ssid": "Commuter-Router", "rssi_dbm": -52}],
             cell_obs=[],
             wifi_fingerprints=fps["wifi_fingerprints"],
             cell_fingerprints=fps["cell_fingerprints"],
@@ -59,8 +66,8 @@ class RadioFingerprinterAndStoreTest(unittest.TestCase):
         # Stationary APs + Cell tower cleanly match EW26
         hit = match_radio_snapshot(
             wifi_obs=[
-                {"bssid": "aa:aa:aa:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -63},
-                {"bssid": "aa:aa:aa:00:00:02", "ssid": "SMRT-EW26", "rssi_dbm": -68},
+                {"bssid": "2c:4f:52:00:00:01", "ssid": "Wireless@SGx", "rssi_dbm": -63},
+                {"bssid": "2c:4f:52:00:00:02", "ssid": "SMRT-EW26", "rssi_dbm": -68},
             ],
             cell_obs=[
                 {"radio_type": "LTE", "is_registered": True, "mcc": "525", "mnc": "10", "ci": 123456, "pci": 11, "rsrp_dbm": -99}

@@ -99,7 +99,7 @@ class RadioFingerprinterAndImuTest {
         )
         assertNotNull(match)
         assertEquals("EW26", match!!.stationId)
-        assertEquals("radio_fp_v1.1.0", match.event.algorithmVersion)
+        assertEquals("radio_fp_v1.2.0", match.event.algorithmVersion)
         assertEquals("radio_station_match", match.event.eventType)
         assertEquals(2, match.wifiMatchedAps)
     }
@@ -145,7 +145,7 @@ class RadioFingerprinterAndImuTest {
         val events = det.processBatch(samples) + det.flush()
         val arrivals = events.filter { it.eventType == "imu_stop_arrival" }
         assertEquals(1, arrivals.size)
-        assertEquals("imu_dwell_v2.2.0", arrivals.first().algorithmVersion)
+        assertEquals("imu_dwell_v2.3.0", arrivals.first().algorithmVersion)
     }
 
     @Test
@@ -378,7 +378,7 @@ class RadioFingerprinterAndImuTest {
         val deps = events.filter { it.stationId == "EW26" && it.eventType == "station_departure" }
         assertEquals(1, deps.size)
         assertEquals(expectedDepNs, deps.first().eventElapsedNs)
-        assertEquals("gps_passage_v1.4.0", deps.first().algorithmVersion)
+        assertEquals("gps_passage_v1.5.0", deps.first().algorithmVersion)
     }
 
     @Test
@@ -415,5 +415,106 @@ class RadioFingerprinterAndImuTest {
         assertEquals(1, dep.size)
         val durS = (dep.first().eventElapsedNs - arr.first().eventElapsedNs) / 1e9
         assertTrue("Expected single merged stop ~40s across handling, got $durS", durS in 35.0..45.0)
+    }
+
+    @Test
+    fun gpsV15PreventsFalseUnexpectedStopDuringColdStartZeroSpeedDisplacement() {
+        val net = sampleNetwork()
+        val det = GpsStationPassageDetector(net, initialLineCode = "EWL")
+        val events = mutableListOf<org.pmis.core.DetectedStationEvent>()
+        var tNs = 50_000_000_000L
+        var utc = 1_765_000_000_000L
+        // >250 m from EW26, moving ~14 m/s while GPS falsely reports speedMps=0.0
+        for (i in 0 until 18) {
+            events += det.processSample(
+                org.pmis.core.LocationSample(
+                    utcEpochMs = utc, elapsedRealtimeNs = tNs, fixElapsedNs = tNs, fixAgeS = 0.1,
+                    latitude = 1.3442, longitude = 103.7235 + i * 0.000125, altitudeM = 15.0, accuracyM = 6.5,
+                    verticalAccuracyM = 4.0, speedMps = 0.0, speedAccuracyMps = 0.3,
+                    bearingDeg = 90.0, bearingAccuracyDeg = 5.0, provider = "gps",
+                    isFresh = true, isGnssAvailable = true
+                )
+            )
+            tNs += 1_000_000_000L
+            utc += 1000L
+        }
+        events += det.flush()
+        assertFalse(events.any { it.eventType == "unexpected_stop" })
+    }
+
+    @Test
+    fun radioV12LearnsAcross31sScanCadenceAndSuppressesPostDepartureDuplicate() {
+        val net = sampleNetwork()
+        val fp = RadioStationFingerprinter(net)
+        val u0 = 1_765_000_000_000L
+        val t0 = 100_000_000_000L
+
+        // Scan happened 16 s BEFORE manual confirm (outside old 10 s lookback, inside new 25 s lookback)
+        fp.ingestWifi(
+            listOf(
+                WifiObservation(u0, t0, "2c:4f:52:88:00:01", "Wireless@SGx", -62, 5180, 40),
+                WifiObservation(u0, t0, "2c:4f:52:88:00:02", "Wireless@SGx", -65, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = null, isImuStopped = true
+        )
+        fp.anchorStation("EW26", t0 + 16_000_000_000L)
+        assertEquals(2, fp.learnedWifiApCount)
+
+        // Match at t2, then 50 s later (inside 120 s cooldown) -> second must be suppressed
+        val t2 = t0 + 180_000_000_000L
+        val u2 = u0 + 180_000L
+        val hit1 = fp.ingestWifi(
+            listOf(
+                WifiObservation(u2, t2, "2c:4f:52:88:00:01", "Wireless@SGx", -63, 5180, 40),
+                WifiObservation(u2, t2, "2c:4f:52:88:00:02", "Wireless@SGx", -66, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = "EW25", isImuStopped = true
+        )
+        assertNotNull(hit1)
+
+        val t3 = t2 + 50_000_000_000L
+        val u3 = u2 + 50_000L
+        val hitDup = fp.ingestWifi(
+            listOf(
+                WifiObservation(u3, t3, "2c:4f:52:88:00:01", "Wireless@SGx", -72, 5180, 40),
+                WifiObservation(u3, t3, "2c:4f:52:88:00:02", "Wireless@SGx", -74, 5220, 40)
+            ),
+            activeLineCode = "EWL", lastStationId = "EW26", isImuStopped = false
+        )
+        assertNull("Post-departure duplicate within 120 s cooldown must be suppressed", hitDup)
+    }
+
+    @Test
+    fun imuV23HoldsAcrossQuietMagBoardingVibrationAndExitsOnMagSurge() {
+        val det = ImuStopDetector()
+        val samples = mutableListOf<MotionSample>()
+        val baseUtc = 1_765_000_000_000L
+        val baseNs = 10_000_000_000L
+
+        fun addSec(sec: Int, linMag: Float, magAmp: Float) {
+            for (k in 0 until 20) {
+                val ns = baseNs + sec * 1_000_000_000L + k * 50_000_000L
+                val utc = baseUtc + sec * 1000L + k * 50L
+                val magVal = if (k % 2 == 0) 45f - magAmp else 45f + magAmp
+                samples += MotionSample("linear_acceleration", utc, ns, linMag, 0f, 0f, 3)
+                samples += MotionSample("gyroscope", utc, ns, 0.05f, 0f, 0f, 3)
+                samples += MotionSample("magnetometer", utc, ns, magVal, 0f, 0f, 3)
+            }
+        }
+
+        // 50 s cruise -> 16 s quiet -> 10 s boarding vibration (0.36 m/s^2, quiet mag=1.2 uT) -> 16 s quiet -> 45 s cruise
+        for (s in 0 until 50) addSec(s, 0.45f, 3.0f)
+        for (s in 50 until 66) addSec(s, 0.12f, 0.8f)
+        for (s in 66 until 76) addSec(s, 0.36f, 1.2f)
+        for (s in 76 until 92) addSec(s, 0.12f, 0.8f)
+        for (s in 92 until 137) addSec(s, 0.45f, 3.5f)
+
+        val events = det.processBatch(samples) + det.flush()
+        val arr = events.filter { it.eventType == "imu_stop_arrival" }
+        val dep = events.filter { it.eventType == "imu_stop_departure" }
+        assertEquals(1, arr.size)
+        assertEquals(1, dep.size)
+        val durS = (dep.first().eventElapsedNs - arr.first().eventElapsedNs) / 1e9
+        assertTrue("Expected single merged stop >=38s across quiet-mag vibration, got $durS", durS >= 38.0)
     }
 }

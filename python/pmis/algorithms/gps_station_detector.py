@@ -12,7 +12,7 @@ from typing import Any
 
 from pmis.mrt.network import MrtEdge, MrtNetwork, MrtStation, cpa_passage_fraction, haversine_m
 
-ALGORITHM_VERSION = "gps_passage_v1.4.0"
+ALGORITHM_VERSION = "gps_passage_v1.5.0"
 
 
 @dataclass(frozen=True)
@@ -342,16 +342,33 @@ def detect_stations_gps(
         departure_fix = None
         zone_fixes = []
 
+    def _effective_speed_mps(fix: dict[str, Any], prev: dict[str, Any] | None, is_post_gap: bool) -> float | None:
+        raw = fix.get("speed_mps")
+        raw_f = float(raw) if raw is not None else None
+        if not is_post_gap and prev is not None and fix.get("is_gnss_available", True) and prev.get("is_gnss_available", True):
+            dt_s = (int(fix["elapsed_realtime_ns"]) - int(prev["elapsed_realtime_ns"])) / 1e9
+            acc_cur = float(fix.get("accuracy_m")) if fix.get("accuracy_m") is not None else 99.0
+            acc_prv = float(prev.get("accuracy_m")) if prev.get("accuracy_m") is not None else 99.0
+            if 0.5 <= dt_s <= 5.0 and acc_cur <= 15.0 and acc_prv <= 15.0 and (raw_f is None or raw_f < 0.5):
+                derived = haversine_m(
+                    float(prev["latitude"]),
+                    float(prev["longitude"]),
+                    float(fix["latitude"]),
+                    float(fix["longitude"]),
+                ) / dt_s
+                if derived >= 3.0:
+                    return derived
+        return raw_f
+
     prev_fix: dict[str, Any] | None = None
     for fix in valid_fixes:
         lat = float(fix["latitude"])
         lon = float(fix["longitude"])
-        speed = fix.get("speed_mps")
-        speed_f = float(speed) if speed is not None else None
         is_post_gap = (
             prev_fix is not None
             and (int(fix["elapsed_realtime_ns"]) - int(prev_fix["elapsed_realtime_ns"])) / 1e9 > cfg.max_fix_gap_s
         )
+        speed_f = _effective_speed_mps(fix, prev_fix, is_post_gap)
 
         if active_stn is not None:
             dist = haversine_m(lat, lon, active_stn.latitude, active_stn.longitude)

@@ -12,10 +12,10 @@ import kotlin.math.abs
 data class RadioFingerprintConfig(
     val wifiBufferWindowNs: Long = 45_000_000_000L,
     val cellBufferWindowNs: Long = 30_000_000_000L,
-    val anchorLookbackNs: Long = 10_000_000_000L,
-    val postAnchorTailNs: Long = 12_000_000_000L,
+    val anchorLookbackNs: Long = 25_000_000_000L,
+    val postAnchorTailNs: Long = 30_000_000_000L,
     val minLearnWifiRssiDbm: Int = -88,
-    val matchCooldownNs: Long = 45_000_000_000L,
+    val matchCooldownNs: Long = 120_000_000_000L,
     val minWifiOnlyScore: Double = 1.6,
     val minCombinedScore: Double = 1.4,
     val minCellOnlyScore: Double = 1.8,
@@ -34,7 +34,7 @@ data class RadioMatchResult(
 /**
  * Self-learning offline Wi-Fi BSSID + Cellular CellInfo station fingerprinter & matcher.
  *
- * Algorithm ID: radio_fp_v1.1.0
+ * Algorithm ID: radio_fp_v1.2.0
  * - Learns stationary Wi-Fi APs & Cell towers whenever a station is anchored during confirmed stops.
  * - Filters out locally administered (randomized) MACs, mobile hotspots, dashcams, and invalid
  *   neighbor cells while boosting fixed transit/public infrastructure APs (e.g. Wireless@SGx).
@@ -50,7 +50,7 @@ class RadioStationFingerprinter(
     private val onPersistCell: ((String, List<CellObservation>) -> Unit)? = null
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "radio_fp_v1.1.0"
+        const val ALGORITHM_VERSION = "radio_fp_v1.2.0"
         private val HOTSPOT_SSID_KEYWORDS = listOf(
             "iphone", "galaxy", "pixel", "androidap", "androidshare",
             "redmi", "oneplus", "hotspot", "poco", "xiaomi", "oppo", "vivo", "realme", "ipad",
@@ -459,9 +459,20 @@ class RadioStationFingerprinter(
         }
         if (!passesThreshold) return null
 
-        // Avoid spamming repeated events for the same station within cooldown
-        if (winner == lastMatchedStationId && (nowNs - lastMatchElapsedNs) < config.matchCooldownNs) {
-            return null
+        // Avoid spamming repeated events for the same station within cooldown or without fresh observations
+        if (winner == lastMatchedStationId) {
+            if ((nowNs - lastMatchElapsedNs) < config.matchCooldownNs) return null
+            val hasNewerWifi = activeWifi.entries.any { (b, obs) ->
+                b !in mobileHotspotBssids &&
+                    !isExcludedWifiAp(b, obs.ssid) &&
+                    wifiIndex[b]?.containsKey(winner) == true &&
+                    obs.elapsedRealtimeNs > lastMatchElapsedNs
+            }
+            val hasNewerCell = activeCell.entries.any { (k, obs) ->
+                cellIndex[k]?.containsKey(winner) == true &&
+                    obs.elapsedRealtimeNs > lastMatchElapsedNs
+            }
+            if (!hasNewerWifi && !hasNewerCell) return null
         }
 
         val stn = network.stations[winner] ?: return null

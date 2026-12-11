@@ -198,7 +198,7 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         append_secs(60, 0.22)
 
         res = detect_imu_dwells(rows)
-        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.2.0")
+        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.3.0")
         self.assertEqual(len(res["dwells"]), 4)
 
     def test_auto_line_detection_and_interchange_switch(self) -> None:
@@ -300,7 +300,7 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
         add_fix(6.5, 5.0)
 
         res = detect_stations_gps(self.net, "EWL", locs)
-        self.assertEqual(res["algorithm_version"], "gps_passage_v1.4.0")
+        self.assertEqual(res["algorithm_version"], "gps_passage_v1.5.0")
         deps = [e for e in res["events"] if e["station_id"] == "EW2" and e["event_type"] == "station_departure"]
         self.assertEqual(len(deps), 1)
         self.assertEqual(deps[0]["event_elapsed_ns"], expected_dep_ns)
@@ -333,10 +333,68 @@ class FieldFixesAndImuDwellTest(unittest.TestCase):
             add_sec(s, 0.45, 0.05, 2.0)
 
         res = detect_imu_dwells(rows)
-        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.2.0")
+        self.assertEqual(res["algorithm_version"], "imu_dwell_v2.3.0")
         self.assertEqual(len(res["dwells"]), 1)
         self.assertGreaterEqual(res["dwells"][0]["dwell_s"], 35.0)
         self.assertLessEqual(res["dwells"][0]["dwell_s"], 45.0)
+
+    def test_gps_v15_cold_start_zero_speed_displacement_fallback(self) -> None:
+        ew8 = self.net.stations["EW8"]
+        locs = []
+        t_ns = 10_000_000_000
+        utc = 1_765_000_000_000
+        # Start mid-segment >200 m east of EW8, moving ~14 m/s while GPS chipset falsely reports speed_mps=0.0
+        for i in range(18):
+            lon = ew8.longitude + 0.0020 + i * 0.000125  # ~13.9 m/s east
+            locs.append({
+                "obs_id": i + 1,
+                "utc_epoch_ms": utc,
+                "elapsed_realtime_ns": t_ns,
+                "fix_age_s": 0.1,
+                "latitude": ew8.latitude,
+                "longitude": lon,
+                "accuracy_m": 6.5,
+                "speed_mps": 0.0,
+                "provider": "gps",
+                "is_fresh": True,
+                "is_gnss_available": True,
+            })
+            t_ns += 1_000_000_000
+            utc += 1000
+
+        res = detect_stations_gps(self.net, "EWL", locs)
+        unexpected = [e for e in res["events"] if e["event_type"] == "unexpected_stop"]
+        self.assertEqual(unexpected, [])
+
+    def test_imu_v23_quiet_mag_vibration_hold(self) -> None:
+        rows = []
+        base_ns = 10_000_000_000
+        base_utc = 1_765_000_000_000
+
+        def add_sec(sec: int, lin_mag: float, mag_amp: float) -> None:
+            for k in range(20):
+                ns = base_ns + sec * 1_000_000_000 + k * 50_000_000
+                utc = base_utc + sec * 1000 + k * 50
+                mag_val = 45.0 - mag_amp if k % 2 == 0 else 45.0 + mag_amp
+                rows.append({"sensor_type": "linear_acceleration", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": lin_mag, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "gyroscope", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": 0.05, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "magnetometer", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": mag_val, "y": 0.0, "z": 0.0})
+
+        # 50 s cruise -> 16 s quiet stop -> 10 s boarding vibration (0.36 m/s^2, quiet mag std=1.2 uT) -> 16 s quiet -> 45 s cruise
+        for s in range(0, 50):
+            add_sec(s, 0.45, 3.0)
+        for s in range(50, 66):
+            add_sec(s, 0.12, 0.8)
+        for s in range(66, 76):
+            add_sec(s, 0.36, 1.2)
+        for s in range(76, 92):
+            add_sec(s, 0.12, 0.8)
+        for s in range(92, 137):
+            add_sec(s, 0.45, 3.5)
+
+        res = detect_imu_dwells(rows)
+        self.assertEqual(len(res["dwells"]), 1)
+        self.assertGreaterEqual(res["dwells"][0]["dwell_s"], 38.0)
 
 
 if __name__ == "__main__":

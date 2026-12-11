@@ -126,7 +126,7 @@ data class GpsDetectorConfig(
 /**
  * Pure-Kotlin GPS (+ optional AOSP NETWORK_PROVIDER fallback when GPS is blocked) station passage,
  * arrival, departure, multi-line auto-detect & interchange switcher.
- * Algorithm ID: gps_passage_v1.4.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
+ * Algorithm ID: gps_passage_v1.5.0 (mirrors python/pmis/algorithms/gps_station_detector.py).
  */
 class GpsStationPassageDetector(
     private val network: MrtNetworkGraph,
@@ -136,7 +136,7 @@ class GpsStationPassageDetector(
     private val config: GpsDetectorConfig = GpsDetectorConfig()
 ) {
     companion object {
-        const val ALGORITHM_VERSION = "gps_passage_v1.4.0"
+        const val ALGORITHM_VERSION = "gps_passage_v1.5.0"
         const val AUTO_LINE = "AUTO"
     }
 
@@ -342,6 +342,7 @@ class GpsStationPassageDetector(
             if (fix.provider == "gps" && fix.speedMps == null) return emptyList()
         }
 
+        val effSpd = effectiveSpeedMps(fix, prev, isPostGap)
         val emitted = mutableListOf<DetectedStationEvent>()
         val stn = activeStation
 
@@ -359,7 +360,7 @@ class GpsStationPassageDetector(
                         bestCpaNs = (p.elapsedRealtimeNs + frac * (fix.elapsedRealtimeNs - p.elapsedRealtimeNs)).toLong()
                         bestCpaUtcMs = (p.utcEpochMs + frac * (fix.utcEpochMs - p.utcEpochMs)).toLong()
                         val dtS = abs(fix.elapsedRealtimeNs - p.elapsedRealtimeNs) / 1e9
-                        val spdEst = maxOf(fix.speedMps ?: 5.0, 2.0)
+                        val spdEst = maxOf(effSpd ?: 5.0, 2.0)
                         val accVal = fix.accuracyM ?: 15.0
                         bestCpaUncertaintyS = maxOf(0.5 * dtS, accVal / spdEst * 0.5)
                         bestCpaAccM = fix.accuracyM
@@ -371,7 +372,7 @@ class GpsStationPassageDetector(
                     bestCpaUtcMs = fix.utcEpochMs
                     bestCpaAccM = fix.accuracyM
                 }
-                val spd = fix.speedMps
+                val spd = effSpd
                 if (spd != null && spd <= config.stationarySpeedMps) {
                     if (stationaryStartFix == null) stationaryStartFix = fix
                     // Guard against canopy multipath departure spikes: reset pending departure if train is stationary again
@@ -418,7 +419,7 @@ class GpsStationPassageDetector(
                 prevValidFix = fix
                 return emitted
             } else {
-                val exitSpd = fix.speedMps
+                val exitSpd = effSpd
                 if (arrivalEmitted && departureFix == null && !isPostGap && (exitSpd == null || exitSpd >= config.departureSpeedMps)) {
                     departureFix = pendingDepartureFix ?: fix
                 }
@@ -468,7 +469,7 @@ class GpsStationPassageDetector(
             bestCpaNs = fix.elapsedRealtimeNs
             bestCpaAccM = fix.accuracyM
             bestCpaUncertaintyS = if (fix.isGnssAvailable) 1.0 else 3.0
-            val fixSpd = fix.speedMps
+            val fixSpd = effSpd
             if (fixSpd != null && fixSpd <= config.stationarySpeedMps) {
                 stationaryStartFix = fix
             }
@@ -493,7 +494,7 @@ class GpsStationPassageDetector(
             } else {
                 network.nearestStationAnyLine(fix.latitude, fix.longitude)?.second
             } ?: Double.POSITIVE_INFINITY
-            val fixSpdOut = fix.speedMps
+            val fixSpdOut = effSpd
             if (minDist > config.exitHysteresisRadiusM && fixSpdOut != null && fixSpdOut <= config.stationarySpeedMps) {
                 if (outStopStartFix == null) outStopStartFix = fix
             } else {
@@ -507,6 +508,24 @@ class GpsStationPassageDetector(
     }
 
     fun flush(): List<DetectedStationEvent> = finalizeActiveStation()
+
+    /**
+     * Guards against GNSS chipset cold-start 0.0 m/s reports while position is genuinely advancing
+     * at >= 3.0 m/s with tight horizontal accuracy (<= 15 m).
+     */
+    private fun effectiveSpeedMps(fix: LocationSample, prev: LocationSample?, isPostGap: Boolean): Double? {
+        val raw = fix.speedMps
+        if (!isPostGap && prev != null && fix.isGnssAvailable && prev.isGnssAvailable) {
+            val dtS = (fix.elapsedRealtimeNs - prev.elapsedRealtimeNs) / 1e9
+            if (dtS in 0.5..5.0 && (fix.accuracyM ?: 99.0) <= 15.0 && (prev.accuracyM ?: 99.0) <= 15.0) {
+                if (raw == null || raw < 0.5) {
+                    val derived = GeoMath.haversineMeters(prev.latitude, prev.longitude, fix.latitude, fix.longitude) / dtS
+                    if (derived >= 3.0) return derived
+                }
+            }
+        }
+        return raw
+    }
 
     private fun buildLineSwitchEvent(
         fromLine: String,

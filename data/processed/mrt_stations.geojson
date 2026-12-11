@@ -32,7 +32,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW2"
       }
@@ -42,8 +42,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          103.9439929,
-          1.3542979
+          103.945159,
+          1.3532892
         ]
       },
       "properties": {
@@ -54,21 +54,21 @@
         "is_interchange": true,
         "crs": "EPSG:4326",
         "source_crs": "EPSG:3414",
-        "svy21_easting": 40316.801,
-        "svy21_northing": 37377.178,
-        "coordinate_source": "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)",
+        "svy21_easting": 40446.578,
+        "svy21_northing": 37265.646,
+        "coordinate_source": "LTA RapidTransitSystemStation.shp above-ground level-3 platform centroid (reprojected SVY21->WGS84)",
         "coordinate_accuracy_note": "Station structure footprint centroid; not exact platform train-stopping marker (~20-120 m uncertainty)",
         "footprint_area_m2": 15851.58,
         "elevation_type": "mixed_interchange",
         "operational_status": "operational",
         "opening_date": "1989-12-16",
-        "nearest_exit_distance_m": 72.37,
+        "nearest_exit_distance_m": 28.69,
         "exit_count_datagovsg": 7,
         "shapefile_source_codes": "DTL:DT32;EWL:EW2",
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/DTL",
         "adjacent_station_ids": "DT31,DT33,EW1,EW3"
       }
@@ -104,7 +104,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW2,EW4"
       }
@@ -140,7 +140,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Changi Airport branch junction",
         "adjacent_station_ids": "CG1,EW3,EW5"
       }
@@ -176,7 +176,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW4,EW6"
       }
@@ -212,7 +212,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW5,EW7"
       }
@@ -248,7 +248,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW6,EW8"
       }
@@ -258,8 +258,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          103.892595,
-          1.3176684
+          103.8930489,
+          1.3181134
         ]
       },
       "properties": {
@@ -270,21 +270,21 @@
         "is_interchange": true,
         "crs": "EPSG:4326",
         "source_crs": "EPSG:3414",
-        "svy21_easting": 34596.892,
-        "svy21_northing": 33326.674,
-        "coordinate_source": "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)",
+        "svy21_easting": 34647.399,
+        "svy21_northing": 33375.878,
+        "coordinate_source": "LTA RapidTransitSystemStation.shp above-ground level-3 platform centroid (reprojected SVY21->WGS84)",
         "coordinate_accuracy_note": "Station structure footprint centroid; not exact platform train-stopping marker (~20-120 m uncertainty)",
         "footprint_area_m2": 14881.08,
         "elevation_type": "mixed_interchange",
         "operational_status": "operational",
         "opening_date": "1989-11-04",
-        "nearest_exit_distance_m": 64.26,
+        "nearest_exit_distance_m": 28.23,
         "exit_count_datagovsg": 6,
         "shapefile_source_codes": "CCL:CC9;EWL:EW8",
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/CCL",
         "adjacent_station_ids": "CC10,CC8,EW7,EW9"
       }
@@ -320,7 +320,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW10,EW8"
       }
@@ -356,7 +356,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW11,EW9"
       }
@@ -392,7 +392,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW10,EW12"
       }
@@ -428,7 +428,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/DTL",
         "adjacent_station_ids": "CC4,DT13,EW11,EW13"
       }
@@ -464,7 +464,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/NSL",
         "adjacent_station_ids": "EW12,EW14,NS24"
       }
@@ -500,7 +500,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/NSL",
         "adjacent_station_ids": "EW13,EW15,NS27"
       }
@@ -536,7 +536,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW14,EW16"
       }
@@ -572,7 +572,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/NEL/TEL",
         "adjacent_station_ids": "EW15,EW17,NE1,NE4,TE16,TE18"
       }
@@ -608,7 +608,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW16,EW18"
       }
@@ -644,7 +644,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW17,EW19"
       }
@@ -680,7 +680,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW18,EW20"
       }
@@ -716,7 +716,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW19,EW21"
       }
@@ -726,8 +726,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          103.7903848,
-          1.3067609
+          103.7899423,
+          1.3072583
         ]
       },
       "properties": {
@@ -738,21 +738,21 @@
         "is_interchange": true,
         "crs": "EPSG:4326",
         "source_crs": "EPSG:3414",
-        "svy21_easting": 23221.866,
-        "svy21_northing": 32120.541,
-        "coordinate_source": "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)",
+        "svy21_easting": 23172.621,
+        "svy21_northing": 32175.543,
+        "coordinate_source": "LTA RapidTransitSystemStation.shp above-ground level-3 platform centroid (reprojected SVY21->WGS84)",
         "coordinate_accuracy_note": "Station structure footprint centroid; not exact platform train-stopping marker (~20-120 m uncertainty)",
         "footprint_area_m2": 15375.74,
         "elevation_type": "mixed_interchange",
         "operational_status": "operational",
         "opening_date": "1988-03-12",
-        "nearest_exit_distance_m": 29.2,
+        "nearest_exit_distance_m": 56.69,
         "exit_count_datagovsg": 4,
         "shapefile_source_codes": "CCL:CC22;EWL:EW21",
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/CCL",
         "adjacent_station_ids": "CC21,CC23,EW20,EW22"
       }
@@ -788,7 +788,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Infill station",
         "adjacent_station_ids": "EW21,EW23"
       }
@@ -824,7 +824,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW22,EW24"
       }
@@ -860,7 +860,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL/NSL",
         "adjacent_station_ids": "EW23,EW25,NS2"
       }
@@ -896,7 +896,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW24,EW26"
       }
@@ -932,7 +932,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW25,EW27"
       }
@@ -968,7 +968,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW26,EW28"
       }
@@ -1004,7 +1004,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW27,EW29"
       }
@@ -1040,7 +1040,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW28,EW30"
       }
@@ -1076,7 +1076,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Tuas West Extension",
         "adjacent_station_ids": "EW29,EW31"
       }
@@ -1112,7 +1112,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Tuas West Extension",
         "adjacent_station_ids": "EW30,EW32"
       }
@@ -1148,7 +1148,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Tuas West Extension",
         "adjacent_station_ids": "EW31,EW33"
       }
@@ -1184,7 +1184,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Tuas West Extension",
         "adjacent_station_ids": "EW32"
       }
@@ -1194,8 +1194,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          103.9620466,
-          1.3349715
+          103.9615462,
+          1.3345494
         ]
       },
       "properties": {
@@ -1206,21 +1206,21 @@
         "is_interchange": true,
         "crs": "EPSG:4326",
         "source_crs": "EPSG:3414",
-        "svy21_easting": 42326.088,
-        "svy21_northing": 35240.255,
-        "coordinate_source": "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)",
+        "svy21_easting": 42270.403,
+        "svy21_northing": 35193.576,
+        "coordinate_source": "LTA RapidTransitSystemStation.shp above-ground level-3 platform centroid (reprojected SVY21->WGS84)",
         "coordinate_accuracy_note": "Station structure footprint centroid; not exact platform train-stopping marker (~20-120 m uncertainty)",
         "footprint_area_m2": 16064.74,
         "elevation_type": "mixed_interchange",
         "operational_status": "operational",
         "opening_date": "2001-01-10",
-        "nearest_exit_distance_m": 14.7,
+        "nearest_exit_distance_m": 73.01,
         "exit_count_datagovsg": 8,
         "shapefile_source_codes": "CA:CG1;DTL:DT35",
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange EWL(Changi)/DTL",
         "adjacent_station_ids": "CG2,DT34,EW4"
       }
@@ -1256,7 +1256,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Changi Airport branch terminus",
         "adjacent_station_ids": "CG1"
       }
@@ -1292,7 +1292,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW24,NS3"
       }
@@ -1328,7 +1328,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS2,NS4"
       }
@@ -1364,7 +1364,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/BPLRT",
         "adjacent_station_ids": "NS3,NS5"
       }
@@ -1400,7 +1400,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS4,NS7"
       }
@@ -1436,7 +1436,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS5,NS8"
       }
@@ -1472,7 +1472,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS7,NS9"
       }
@@ -1482,8 +1482,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          103.787256,
-          1.4363484
+          103.7861637,
+          1.4368312
         ]
       },
       "properties": {
@@ -1494,21 +1494,21 @@
         "is_interchange": true,
         "crs": "EPSG:4326",
         "source_crs": "EPSG:3414",
-        "svy21_easting": 22873.936,
-        "svy21_northing": 46449.681,
-        "coordinate_source": "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)",
+        "svy21_easting": 22752.385,
+        "svy21_northing": 46503.061,
+        "coordinate_source": "LTA RapidTransitSystemStation.shp above-ground level-3 platform centroid (reprojected SVY21->WGS84)",
         "coordinate_accuracy_note": "Station structure footprint centroid; not exact platform train-stopping marker (~20-120 m uncertainty)",
         "footprint_area_m2": 40975.65,
         "elevation_type": "mixed_interchange",
         "operational_status": "operational",
         "opening_date": "1996-02-10",
-        "nearest_exit_distance_m": 90.64,
+        "nearest_exit_distance_m": 42.12,
         "exit_count_datagovsg": 7,
         "shapefile_source_codes": "NSL:NS9;TEC:TE2",
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/TEL",
         "adjacent_station_ids": "NS10,NS8,TE1,TE3"
       }
@@ -1544,7 +1544,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS11,NS9"
       }
@@ -1580,7 +1580,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS10,NS12"
       }
@@ -1616,7 +1616,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Infill station",
         "adjacent_station_ids": "NS11,NS13"
       }
@@ -1652,7 +1652,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS12,NS14"
       }
@@ -1688,7 +1688,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS13,NS15"
       }
@@ -1724,7 +1724,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS14,NS16"
       }
@@ -1760,7 +1760,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS15,NS17"
       }
@@ -1796,7 +1796,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/CCL",
         "adjacent_station_ids": "CC14,CC16,NS16,NS18"
       }
@@ -1832,7 +1832,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS17,NS19"
       }
@@ -1868,7 +1868,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS18,NS20"
       }
@@ -1904,7 +1904,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS19,NS21"
       }
@@ -1940,7 +1940,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/DTL",
         "adjacent_station_ids": "DT10,NE7,NS20,NS22"
       }
@@ -1976,7 +1976,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/TEL",
         "adjacent_station_ids": "NS21,NS23,TE13,TE15"
       }
@@ -2012,7 +2012,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS22,NS24"
       }
@@ -2048,7 +2048,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/NEL/CCL",
         "adjacent_station_ids": "CC2,EW13,NE5,NE7,NS23"
       }
@@ -2084,7 +2084,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NSL/CCL/TEL",
         "adjacent_station_ids": "CC32,CE1,EW14,NS28,TE19,TE23"
       }
@@ -2120,7 +2120,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS27"
       }
@@ -2156,7 +2156,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NEL/CCL",
         "adjacent_station_ids": "CC28,CC30,EW16"
       }
@@ -2192,7 +2192,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NEL/DTL",
         "adjacent_station_ids": "DT18,DT20,EW16,NE5"
       }
@@ -2228,7 +2228,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE4,NS24"
       }
@@ -2264,7 +2264,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NEL/DTL",
         "adjacent_station_ids": "DT13,NE8,NS21,NS24"
       }
@@ -2300,7 +2300,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE7,NE9"
       }
@@ -2336,7 +2336,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE10,NE8"
       }
@@ -2372,7 +2372,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE11,NE9"
       }
@@ -2408,7 +2408,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE10,NE12"
       }
@@ -2444,7 +2444,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NEL/CCL",
         "adjacent_station_ids": "CC12,CC14,NE11,NE13"
       }
@@ -2480,7 +2480,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE12,NE14"
       }
@@ -2516,7 +2516,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE13,NE15"
       }
@@ -2552,7 +2552,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE14,NE16"
       }
@@ -2588,7 +2588,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NEL/SKLRT",
         "adjacent_station_ids": "NE15,NE17"
       }
@@ -2624,7 +2624,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange NEL/PGLRT",
         "adjacent_station_ids": "NE16,NE18"
       }
@@ -2660,7 +2660,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Opened 2024-12-10",
         "adjacent_station_ids": "NE17"
       }
@@ -2696,7 +2696,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC3,NS24"
       }
@@ -2732,7 +2732,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC2,CC4"
       }
@@ -2768,7 +2768,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange CCL/DTL + Marina Bay branch",
         "adjacent_station_ids": "CC3,CC5,CE1,EW12"
       }
@@ -2804,7 +2804,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC4,CC6"
       }
@@ -2840,7 +2840,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC5,CC7"
       }
@@ -2876,7 +2876,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC6,CC8"
       }
@@ -2912,7 +2912,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC7,EW8"
       }
@@ -2948,7 +2948,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange CCL/DTL",
         "adjacent_station_ids": "CC11,DT25,DT27,EW8"
       }
@@ -2984,7 +2984,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC10,CC12"
       }
@@ -3020,7 +3020,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC11,NE12"
       }
@@ -3056,7 +3056,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NE12,NS17"
       }
@@ -3092,7 +3092,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC17,NS17"
       }
@@ -3128,7 +3128,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange CCL/TEL",
         "adjacent_station_ids": "CC16,CC19,DT10,TE8"
       }
@@ -3164,7 +3164,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Shell station; not operational for passenger service",
         "adjacent_station_ids": ""
       }
@@ -3200,7 +3200,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange CCL/DTL",
         "adjacent_station_ids": "CC17,CC20,DT10,DT8"
       }
@@ -3236,7 +3236,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC19,CC21"
       }
@@ -3272,7 +3272,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC20,EW21"
       }
@@ -3308,7 +3308,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC24,EW21"
       }
@@ -3344,7 +3344,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC23,CC25"
       }
@@ -3380,7 +3380,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC24,CC26"
       }
@@ -3416,7 +3416,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC25,CC27"
       }
@@ -3452,7 +3452,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC26,CC28"
       }
@@ -3488,7 +3488,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC27,NE1"
       }
@@ -3524,7 +3524,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "CCL Stage 6 closed-loop station",
         "adjacent_station_ids": "CC31,NE1"
       }
@@ -3560,7 +3560,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "CCL Stage 6 closed-loop station",
         "adjacent_station_ids": "CC30,CC32"
       }
@@ -3596,7 +3596,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "CCL Stage 6 closed-loop station",
         "adjacent_station_ids": "CC31,NS27"
       }
@@ -3632,7 +3632,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange CCL(CC34)/DTL(DT16)",
         "adjacent_station_ids": "CC4,DT17,NS27"
       }
@@ -3668,7 +3668,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange DTL/BPLRT",
         "adjacent_station_ids": "DT2"
       }
@@ -3704,7 +3704,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT1,DT3"
       }
@@ -3740,7 +3740,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT2,DT4"
       }
@@ -3776,7 +3776,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Infill station opened 2025-02-28",
         "adjacent_station_ids": "DT3,DT5"
       }
@@ -3812,7 +3812,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT4,DT6"
       }
@@ -3848,7 +3848,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT5,DT7"
       }
@@ -3884,7 +3884,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT6,DT8"
       }
@@ -3920,7 +3920,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC19,DT7"
       }
@@ -3956,7 +3956,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Interchange DTL/TEL",
         "adjacent_station_ids": "CC17,CC19,NS21,TE12"
       }
@@ -3992,7 +3992,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW12,NE7"
       }
@@ -4028,7 +4028,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CE1,DT18"
       }
@@ -4064,7 +4064,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT17,NE4"
       }
@@ -4100,7 +4100,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT21,NE4"
       }
@@ -4136,7 +4136,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT20,DT22"
       }
@@ -4172,7 +4172,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT21,DT23"
       }
@@ -4208,7 +4208,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT22,DT24"
       }
@@ -4244,7 +4244,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT23,DT25"
       }
@@ -4280,7 +4280,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC10,DT24"
       }
@@ -4316,7 +4316,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC10,DT28"
       }
@@ -4352,7 +4352,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT27,DT29"
       }
@@ -4388,7 +4388,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT28,DT30"
       }
@@ -4424,7 +4424,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT29,DT31"
       }
@@ -4460,7 +4460,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT30,EW2"
       }
@@ -4496,7 +4496,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT34,EW2"
       }
@@ -4532,7 +4532,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CG1,DT33"
       }
@@ -4568,7 +4568,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS9"
       }
@@ -4604,7 +4604,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS9,TE4"
       }
@@ -4640,7 +4640,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "TE3,TE5"
       }
@@ -4676,7 +4676,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "TE4,TE6"
       }
@@ -4712,7 +4712,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "TE5,TE7"
       }
@@ -4748,7 +4748,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "TE6,TE8"
       }
@@ -4784,7 +4784,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "CC17,TE7"
       }
@@ -4820,7 +4820,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Shell station; not operational for passenger service",
         "adjacent_station_ids": ""
       }
@@ -4856,7 +4856,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "DT10,TE13"
       }
@@ -4892,7 +4892,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS22,TE12"
       }
@@ -4928,7 +4928,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS22,TE16"
       }
@@ -4964,7 +4964,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW16,TE15"
       }
@@ -5000,7 +5000,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "EW16,TE19"
       }
@@ -5036,7 +5036,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": null,
         "adjacent_station_ids": "NS27,TE18"
       }
@@ -5072,7 +5072,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Shell station; not operational for passenger service",
         "adjacent_station_ids": ""
       }
@@ -5108,7 +5108,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Infill station; not yet opened",
         "adjacent_station_ids": ""
       }
@@ -5144,7 +5144,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "Non-operational TEL structure",
         "adjacent_station_ids": ""
       }
@@ -5180,7 +5180,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "NS27,TE24"
       }
@@ -5216,7 +5216,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "TE23,TE25"
       }
@@ -5252,7 +5252,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "TE24,TE26"
       }
@@ -5288,7 +5288,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "TE25,TE27"
       }
@@ -5324,7 +5324,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "TE26,TE28"
       }
@@ -5360,7 +5360,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "TE27,TE29"
       }
@@ -5396,7 +5396,7 @@
         "dataset_version": "2026.12.03-lta-sep2026",
         "source_url": "https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/TrainStation_Sep2026.zip",
         "data_licence": "Singapore Open Data Licence v1.0",
-        "last_verified_date": "2026-12-03",
+        "last_verified_date": "2026-12-11",
         "notes": "TEL Stage 4",
         "adjacent_station_ids": "TE28"
       }

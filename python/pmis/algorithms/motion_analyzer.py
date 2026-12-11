@@ -162,7 +162,7 @@ def analyze_motion_segments(motion_rows: list[dict[str, Any]], config: MotionCon
     }
 
 
-IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.2.0"
+IMU_DWELL_ALGORITHM_VERSION = "imu_dwell_v2.3.0"
 
 
 @dataclass(frozen=True)
@@ -191,6 +191,9 @@ class ImuDwellConfig:
     mag_braking_block_std_ut: float = 5.0
     mag_departure_single_std_ut: float = 10.0
     mag_departure_sustained_std_ut: float = 6.5
+    quiet_mag_max_std_ut: float = 2.5
+    quiet_mag_exit_boost_mps2: float = 0.18
+    max_quiet_vib_hold_s: int = 12
 
 
 def _adaptive_thresholds(
@@ -345,10 +348,12 @@ def detect_imu_dwells(
         walking_flags.append(is_walk)
         handling_flags.append(is_hand)
 
+    has_seen_mag = bool(mag_by_sec)
     raw_dwells: list[tuple[int, int]] = []
     in_dwell = False
     d_start = 0
     h_streak = 0
+    q_streak = 0
     mag_hi_streak = 0
     for i, val in enumerate(smooth):
         enter_th, exit_th = _adaptive_thresholds(smooth, walking_flags, handling_flags, i, cfg)
@@ -367,16 +372,32 @@ def detect_imu_dwells(
                 in_dwell = True
                 d_start = i
                 h_streak = 0
+                q_streak = 0
         else:
             dur_so_far = (buckets[i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9
             if handling_now:
                 h_streak += 1
             else:
                 h_streak = 0
+            quiet_vib = (
+                has_seen_mag
+                and not handling_now
+                and ms < cfg.quiet_mag_max_std_ut
+                and val <= exit_th + cfg.quiet_mag_exit_boost_mps2
+            )
+            if quiet_vib and val > exit_th:
+                q_streak += 1
+            else:
+                q_streak = 0
+            accel_exit = (
+                val > exit_th
+                and (not handling_now or h_streak > cfg.max_handling_hold_s)
+                and (not quiet_vib or q_streak > cfg.max_quiet_vib_hold_s)
+            )
             should_exit = (
                 walking_now
                 or (dur_so_far >= cfg.min_dwell_s and mag_surge_dep)
-                or (val > exit_th and (not handling_now or h_streak > cfg.max_handling_hold_s))
+                or accel_exit
             )
             if should_exit:
                 end_i = i - 1
@@ -386,6 +407,7 @@ def detect_imu_dwells(
                         raw_dwells.append((d_start, end_i))
                 in_dwell = False
                 h_streak = 0
+                q_streak = 0
     if in_dwell and buckets:
         end_i = len(buckets) - 1
         dur_s = (buckets[end_i]["end_elapsed_ns"] - buckets[d_start]["start_elapsed_ns"]) / 1e9

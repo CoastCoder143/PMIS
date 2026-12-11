@@ -1,12 +1,15 @@
 # Project Status (PROJECT_STATUS.md)
 
-**Last Updated:** 2026-12-09  
+**Last Updated:** 2026-12-12  
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-PMIS **v0.7.0** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): incorporates field learnings from the full `2026-12-08` evening-peak **Jurong East (`EW24`) → Pasir Ris (`EW1`)** ride (`63.16 min`, `162 MB` SQLite, `0` dropped samples) — upgrading detectors to **`gps_passage_v1.4.0`** (`125 m` platform radius + `3`-fix canopy-multipath departure guard) and **`imu_dwell_v2.2.0`** (gyro phone-handling dwell hold + magnetometer braking/departure surge gate). Also independently verified **`111 / 111` unique `Wireless@SGx` BSSIDs** (`0` cross-station overlap, `0` randomized MACs) and `25` unique cellular towers (`13` matched offline OpenCelliD `MCC 525`).
+PMIS **v0.8.0 (`versionCode=10`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): incorporates 5 field-driven fixes from the `2026-12-10` **Jurong East (`EW24`) → Pasir Ris (`EW1`)** ride (`60.29 min`, `903,328` IMU rows, `1,096` Wi-Fi, `1,133` Cell, `-12%` battery, `0` drops) — LTA level-3 centroids for mixed interchanges (`EW2`), **`radio_fp_v1.2.0`** (`[-25 s, +30 s]` / `125 m` learning + `120 s` cooldown), **`gps_passage_v1.5.0`** (GNSS `0.0 m/s` cold-start displacement fallback), and **`imu_dwell_v2.3.0`** (quiet-magnetometer boarding vibration hold), plus offline `station_wifi_fingerprints` seeded across verified Dec 8 + Dec 10 EWL stops.
 
 ## Completed Work
+- **PMIS v0.8.0 Field-Hardened Release & Offline EWL Wi-Fi Seeding (`2026-12-12`):**
+  - Updated `build_mrt_database.py` to use LTA `RTS_LVL_NU == 3` elevated platform centroids for mixed interchanges (`EW2`, `EW8`, `EW21`, `CG1`, `NS9`), placing `EW2 Tampines` `33–61 m` from real train stops.
+  - Upgraded to `radio_fp_v1.2.0` (`25 s`/`30 s` window, `125 m`/`140 m` gates, `120 s` cooldown, empty-confirm UI guard), `gps_passage_v1.5.0` (cold-start displacement fallback), and `imu_dwell_v2.3.0` (`12 s` quiet-mag hold), and seeded A32 offline `station_wifi_fingerprints` across verified Dec 8 + Dec 10 EWL stations.
 - **Repository & Governance:** Initialized Git repo (`main`), Apache-2.0 `LICENSE`, `AGENTS.md`, `DECISIONS.md` (ADR-001 through ADR-010), `ROADMAP.md`, `KNOWN_ISSUES.md` (KI-001 through KI-009), `CHANGELOG.md`, `.gitignore`.
 - **Portable Android Toolchain:** Installed Temurin JDK `17.0.21.1+2`, Android SDK `platforms;android-35` + `build-tools;35.0.0` + `platform-tools` (`adb`), and Gradle `8.10.2` under `%USERPROFILE%\Android\toolchain\`.
 - **PMIS v0.7.0 Field-Calibrated Detector Upgrade & `EW24 → EW1` Analysis (`2026-12-09`):**

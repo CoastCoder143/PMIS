@@ -1,5 +1,15 @@
 # Changelog (CHANGELOG.md)
 
+## [0.8.0] - 2026-12-12
+### Added
+- **Level-3 Platform Centroids for Mixed-Elevation Interchanges:** `build_mrt_database.py` now uses LTA `RTS_LVL_NU == 3` elevated platform centroids for mixed-elevation interchanges (`EW2`, `EW8`, `EW21`, `CG1`, `NS9`), moving `EW2 Tampines` `171 m` southeast directly onto the EWL platform (`33 m` from Dec 10 stop, `61 m` from Dec 8 stop) while keeping full complex footprints in `mrt_station_footprints.geojson`.
+- **Radio Fingerprinter Learning & Cooldown Hardening (`radio_fp_v1.2.0`):** Widened anchor learning window (`[-10 s, +12 s]` → `[-25 s, +30 s]`) to span Samsung `31 s` Wi-Fi scan cadence, cleared active anchor immediately on IMU departure transition (`wasImuStationary && !nowImuStat`), widened GPS/manual anchor distance gates (`55 m` / `80 m` → `125 m` / `140 m` matching `138 m` 6-car train length), prevented post-departure double-fires (`matchCooldownNs` `45 s` → `120 s` + fresh-observation check), and guarded empty manual confirms in `MrtRecordingActivity`.
+- **GNSS Cold-Start Displacement Speed Fallback (`gps_passage_v1.5.0`):** Computes displacement speed (`haversine / dt`) whenever `dt in 0.5..5.0 s`, `accuracy <= 15 m`, raw `speed_mps < 0.5`, and displacement velocity `>= 3.0 m/s`, preventing false `unexpected_stop` events when MediaTek GNSS emits `0.0 m/s` on post-tunnel acquisition (`EW8`).
+- **Magnetometer-Aware Quiet-Vibration Dwell Hold (`imu_dwell_v2.3.0`):** Holds stationary dwells across up to `12 s` of modest boarding/HVAC vibration (`exitTh < med <= exitTh + 0.18 m/s²`) when magnetometer confirms idle motor variance (`mag_std < 2.5 µT`), preventing premature departure cuts like `EW4 Tanah Merah`.
+
+### Verified (Field Data — `2026-12-10` `EW24 → EW1`, 60.29 min)
+- Verified `imu_dwell_v2.2.0` detected `22 / 22` consecutive stops (`EW22–EW1`) with zero splits, and `radio_fp_v1.1.0` matched `12` stations (`100%` precision) despite a 42-minute offline GNSS cold start (`18:22–19:03`).
+
 ## [0.7.0] - 2026-12-09
 ### Added
 - **Canopy-Multipath Departure Guard & 125 m Platform Radius (`gps_passage_v1.4.0`):** Kotlin & Python GPS detectors now widen `proximity_radius_m` to `125.0 m` (`exit_hysteresis_radius_m = 175.0 m`) to capture large interchange platforms like `EW2 Tampines` (`116 m`), and require `3` consecutive moving fixes (`>= 1.6 m/s`, `accuracy <= 25 m`) inside the station zone (resetting if speed drops `<= 1.1 m/s`) so elevated station canopy multipath blips (observed at `EW3–EW6`) never trigger false departures.

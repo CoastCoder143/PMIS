@@ -79,6 +79,8 @@ def build_database(raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR) -> dict:
     # Group shapefile polygons by canonical station_id
     grouped_svy21 = defaultdict(list)
     grouped_wgs84 = defaultdict(list)
+    grouped_svy21_l3 = defaultdict(list)
+    grouped_wgs84_l3 = defaultdict(list)
     grouped_levels = defaultdict(set)
     grouped_shp_codes = defaultdict(list)
     excluded_records: list[dict] = []
@@ -99,8 +101,12 @@ def build_database(raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR) -> dict:
                 }
             )
             continue
+        geom_wgs = gdf_mrt_wgs84.loc[idx].geometry
         grouped_svy21[canon].append(row_svy.geometry)
-        grouped_wgs84[canon].append(gdf_mrt_wgs84.loc[idx].geometry)
+        grouped_wgs84[canon].append(geom_wgs)
+        if lvl == 3:
+            grouped_svy21_l3[canon].append(row_svy.geometry)
+            grouped_wgs84_l3[canon].append(geom_wgs)
         grouped_levels[canon].add(lvl)
         grouped_shp_codes[canon].append(f"{lin}:{stn}")
 
@@ -143,8 +149,6 @@ def build_database(raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR) -> dict:
 
         poly_svy = unary_union(grouped_svy21[sid])
         poly_wgs = unary_union(grouped_wgs84[sid])
-        centroid_svy = poly_svy.centroid
-        centroid_wgs = poly_wgs.centroid
 
         levels = sorted(grouped_levels[sid])
         if levels == [1]:
@@ -153,6 +157,15 @@ def build_database(raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR) -> dict:
             elevation = "above_ground"
         else:
             elevation = "mixed_interchange"
+
+        if elevation == "mixed_interchange" and grouped_wgs84_l3[sid]:
+            centroid_svy = unary_union(grouped_svy21_l3[sid]).centroid
+            centroid_wgs = unary_union(grouped_wgs84_l3[sid]).centroid
+            coord_source = "LTA RapidTransitSystemStation.shp above-ground level-3 platform centroid (reprojected SVY21->WGS84)"
+        else:
+            centroid_svy = poly_svy.centroid
+            centroid_wgs = poly_wgs.centroid
+            coord_source = "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)"
 
         memberships = station_lines[sid]
         unique_lines = sorted({m["line_code"] for m in memberships})
@@ -201,7 +214,7 @@ def build_database(raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR) -> dict:
             "source_crs": "EPSG:3414",
             "svy21_easting": round(float(centroid_svy.x), 3),
             "svy21_northing": round(float(centroid_svy.y), 3),
-            "coordinate_source": "LTA RapidTransitSystemStation.shp footprint centroid (reprojected SVY21->WGS84)",
+            "coordinate_source": coord_source,
             "coordinate_accuracy_note": "Station structure footprint centroid; not exact platform train-stopping marker (~20-120 m uncertainty)",
             "footprint_area_m2": round(float(poly_svy.area), 2),
             "elevation_type": elevation,
