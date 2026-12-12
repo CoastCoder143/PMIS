@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-IMU_ML_ALGORITHM_VERSION = "imu_ml_gbdt_v1.0.0"
+IMU_ML_ALGORITHM_VERSION = "imu_ml_gbdt_v1.1.0"
 
 
 def _median(vals: list[float]) -> float:
@@ -189,6 +189,7 @@ def detect_imu_dwells_ml(
 
     g_by: dict[int, list[float]] = {}
     m_by: dict[int, list[float]] = {}
+    mxyz_by: dict[int, list[tuple[float, float, float]]] = {}
     for r in motion_rows:
         st = r.get("sensor_type")
         if st not in ("gyroscope", "magnetometer"):
@@ -196,22 +197,26 @@ def detect_imu_dwells_ml(
         sec = (int(r["elapsed_realtime_ns"]) - origin_ns) // 1_000_000_000
         if sec < 0:
             continue
-        val_m = math.sqrt(float(r["x"]) ** 2 + float(r["y"]) ** 2 + float(r["z"]) ** 2)
+        fx, fy, fz = float(r["x"]), float(r["y"]), float(r["z"])
+        val_m = math.sqrt(fx * fx + fy * fy + fz * fz)
         if st == "gyroscope":
             g_by.setdefault(sec, []).append(val_m)
         else:
             m_by.setdefault(sec, []).append(val_m)
+            mxyz_by.setdefault(sec, []).append((fx, fy, fz))
 
     secs = sorted(l_by.keys())
     raw_lmean: list[float] = []
     raw_lstd: list[float] = []
     raw_mmean: list[float] = []
     raw_mstd: list[float] = []
+    raw_mvstd: list[float] = []
     raw_gyro: list[float] = []
     hist_med5: list[float] = []
     nw_meds: list[float] = []
     nw_stds: list[float] = []
     nw_mstds: list[float] = []
+    nw_mvstds: list[float] = []
 
     probs: list[float] = []
     walking_flags: list[bool] = []
@@ -222,12 +227,20 @@ def detect_imu_dwells_ml(
         lv = l_by[sec]
         gv = g_by.get(sec, [0.0])
         mv = m_by.get(sec, [45.0])
+        mxyz = mxyz_by.get(sec, [])
         su, se, eu, ee = sec_bounds[sec]
         lm = sum(lv) / len(lv)
         ls = _std_pop(lv)
         gm = sum(gv) / len(gv)
         mm = sum(mv) / len(mv)
         ms = _std_pop(mv) if len(mv) > 2 else 0.0
+        if len(mxyz) > 2:
+            sx = _std_pop([p[0] for p in mxyz])
+            sy = _std_pop([p[1] for p in mxyz])
+            sz = _std_pop([p[2] for p in mxyz])
+            mvs = math.sqrt(sx * sx + sy * sy + sz * sz)
+        else:
+            mvs = 0.0
 
         while sp < len(step_ns) and step_ns[sp] < ee - 5_000_000_000:
             sp += 1
@@ -241,6 +254,7 @@ def detect_imu_dwells_ml(
         raw_lstd.append(ls)
         raw_mmean.append(mm)
         raw_mstd.append(ms)
+        raw_mvstd.append(mvs)
         raw_gyro.append(gm)
 
         lm5 = _median(raw_lmean[max(0, idx - 4) : idx + 1])
@@ -250,8 +264,11 @@ def detect_imu_dwells_ml(
         gm5 = _median(raw_gyro[max(0, idx - 4) : idx + 1])
         ms5 = _median(raw_mstd[max(0, idx - 4) : idx + 1])
         msmax5 = max(raw_mstd[max(0, idx - 4) : idx + 1])
+        mvs5 = _median(raw_mvstd[max(0, idx - 4) : idx + 1])
+        mvsmax5 = max(raw_mvstd[max(0, idx - 4) : idx + 1])
         deltas = [abs(raw_mmean[k] - raw_mmean[k - 1]) for k in range(max(1, idx - 4), idx + 1)]
         md5 = max(deltas) if deltas else 0.0
+        mdmed5 = _median(deltas) if deltas else 0.0
 
         is_walk = (st5 >= 2) or (lm >= 1.15 and gm < 0.35)
         is_hand = (not is_walk) and gm >= 0.35 and ms < 4.5
@@ -259,6 +276,7 @@ def detect_imu_dwells_ml(
             nw_meds.append(lm5)
             nw_stds.append(ls5)
             nw_mstds.append(ms5)
+            nw_mvstds.append(mvs5)
 
         w240 = sorted(nw_meds[-240:])
         if len(w240) >= 30:
@@ -266,8 +284,9 @@ def detect_imu_dwells_ml(
             p75 = _percentile(w240, 0.75)
             sp75 = _percentile(sorted(nw_stds[-240:]), 0.75)
             mp75 = _percentile(sorted(nw_mstds[-240:]), 0.75)
+            mvp75 = _percentile(sorted(nw_mvstds[-240:]), 0.75)
         else:
-            p15, p75, sp75, mp75 = 0.12, 0.38, 0.20, 2.5
+            p15, p75, sp75, mp75, mvp75 = 0.12, 0.38, 0.20, 2.5, 4.5
 
         prev5 = hist_med5[-5] if len(hist_med5) >= 5 else lm5
         hist_med5.append(lm5)
@@ -287,6 +306,10 @@ def detect_imu_dwells_ml(
             ms5 / max(0.5, mp75),
             md5,
             float(st5),
+            mvs5,
+            mvsmax5,
+            mvs5 / max(0.5, mvp75),
+            mdmed5,
         ]
         probs.append(model.predict_proba(feat))
         walking_flags.append(is_walk)

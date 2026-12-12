@@ -42,6 +42,8 @@ data class LiveImuSummary(
     val roughnessLabel: String = "Smooth",
     val magFieldUt: Double = 0.0,
     val magStdUt: Double = 0.0,
+    val magVecStdUt: Double = 0.0,
+    val magDeltaUt: Double = 0.0,
     val magTractionLabel: String = "Idle",
     val stepCount: Long = 0L,
     val mlStopProbability: Double? = null
@@ -84,6 +86,7 @@ class ImuStopDetector(
         val gyroMean: Double,
         val magMean: Double,
         val magStd: Double,
+        val magVecStd: Double,
         val isWalking: Boolean,
         val isHandling: Boolean
     )
@@ -128,10 +131,20 @@ class ImuStopDetector(
     private var magSecIdx: Long? = null
     private var magSum = 0.0
     private var magSqSum = 0.0
+    private var magXSum = 0.0
+    private var magXSqSum = 0.0
+    private var magYSum = 0.0
+    private var magYSqSum = 0.0
+    private var magZSum = 0.0
+    private var magZSqSum = 0.0
     private var magCount = 0
     private var lastMagMeanUt = 0.0
     private var lastMagStdUt = 0.0
+    private var lastMagVecStdUt = 0.0
+    private var lastMagDeltaUt = 0.0
+    private var hasCompletedMagSec = false
     private val magStdBySec = HashMap<Long, Double>()
+    private val magVecStdBySec = HashMap<Long, Double>()
     private val magMeanBySec = HashMap<Long, Double>()
 
     // Hardware step_detector tracking (for walking / interchange transfer detection)
@@ -146,6 +159,7 @@ class ImuStopDetector(
     private val mlNonWalkMed5 = ArrayList<Double>()
     private val mlNonWalkStd5 = ArrayList<Double>()
     private val mlNonWalkMagStd5 = ArrayList<Double>()
+    private val mlNonWalkMagVecStd5 = ArrayList<Double>()
     private val mlMed5History = ArrayList<Double>()
     private var lastMlStopProb: Double? = null
     private var nextEvalIdx = 0
@@ -228,10 +242,16 @@ class ImuStopDetector(
             if (magCount > 0) {
                 val mean = magSum / magCount
                 val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
+                val magStd = if (magCount > 2) sqrt(variance) else 0.0
+                val vecStd = computeMagVecStd(magCount, magXSum, magXSqSum, magYSum, magYSqSum, magZSum, magZSqSum)
+                lastMagDeltaUt = if (hasCompletedMagSec) kotlin.math.abs(mean - lastMagMeanUt) else 0.0
                 lastMagMeanUt = mean
-                lastMagStdUt = sqrt(variance)
+                lastMagStdUt = magStd
+                lastMagVecStdUt = vecStd
+                hasCompletedMagSec = true
                 magMeanBySec[sec] = lastMagMeanUt
                 magStdBySec[sec] = lastMagStdUt
+                magVecStdBySec[sec] = lastMagVecStdUt
             }
         }
         finalizeCurrentBucket()
@@ -296,41 +316,84 @@ class ImuStopDetector(
         }
     }
 
+    private fun computeMagVecStd(
+        count: Int,
+        xSum: Double,
+        xSqSum: Double,
+        ySum: Double,
+        ySqSum: Double,
+        zSum: Double,
+        zSqSum: Double
+    ): Double {
+        if (count <= 2) return 0.0
+        val mx = xSum / count
+        val my = ySum / count
+        val mz = zSum / count
+        val vx = (xSqSum / count - mx * mx).coerceAtLeast(0.0)
+        val vy = (ySqSum / count - my * my).coerceAtLeast(0.0)
+        val vz = (zSqSum / count - mz * mz).coerceAtLeast(0.0)
+        return sqrt((vx + vy + vz).coerceAtLeast(0.0))
+    }
+
     private fun ingestMag(sample: MotionSample) {
         hasSeenMagnetometer = true
         val origin = originElapsedNs ?: sample.elapsedRealtimeNs.also { originElapsedNs = it }
         if (sample.elapsedRealtimeNs < origin) return
         val secIdx = (sample.elapsedRealtimeNs - origin) / 1_000_000_000L
-        val mag = sqrt(
-            sample.x.toDouble() * sample.x.toDouble() +
-                sample.y.toDouble() * sample.y.toDouble() +
-                sample.z.toDouble() * sample.z.toDouble()
-        )
+        val mx = sample.x.toDouble()
+        val my = sample.y.toDouble()
+        val mz = sample.z.toDouble()
+        val mag = sqrt(mx * mx + my * my + mz * mz)
         val open = magSecIdx
         if (open == null) {
             magSecIdx = secIdx
             magSum = mag
             magSqSum = mag * mag
+            magXSum = mx
+            magXSqSum = mx * mx
+            magYSum = my
+            magYSqSum = my * my
+            magZSum = mz
+            magZSqSum = mz * mz
             magCount = 1
         } else if (secIdx == open) {
             magSum += mag
             magSqSum += mag * mag
+            magXSum += mx
+            magXSqSum += mx * mx
+            magYSum += my
+            magYSqSum += my * my
+            magZSum += mz
+            magZSqSum += mz * mz
             magCount++
         } else if (secIdx > open) {
             if (magCount > 0) {
                 val mean = magSum / magCount
                 val variance = (magSqSum / magCount - mean * mean).coerceAtLeast(0.0)
+                val magStd = if (magCount > 2) sqrt(variance) else 0.0
+                val vecStd = computeMagVecStd(magCount, magXSum, magXSqSum, magYSum, magYSqSum, magZSum, magZSqSum)
+                lastMagDeltaUt = if (hasCompletedMagSec) kotlin.math.abs(mean - lastMagMeanUt) else 0.0
                 lastMagMeanUt = mean
-                lastMagStdUt = sqrt(variance)
+                lastMagStdUt = magStd
+                lastMagVecStdUt = vecStd
+                hasCompletedMagSec = true
                 magMeanBySec[open] = lastMagMeanUt
                 magStdBySec[open] = lastMagStdUt
+                magVecStdBySec[open] = lastMagVecStdUt
                 val cutoff = open - 60L
                 if (magStdBySec.size > 120) magStdBySec.keys.removeAll { it < cutoff }
+                if (magVecStdBySec.size > 120) magVecStdBySec.keys.removeAll { it < cutoff }
                 if (magMeanBySec.size > 120) magMeanBySec.keys.removeAll { it < cutoff }
             }
             magSecIdx = secIdx
             magSum = mag
             magSqSum = mag * mag
+            magXSum = mx
+            magXSqSum = mx * mx
+            magYSum = my
+            magYSqSum = my * my
+            magZSum = mz
+            magZSqSum = mz * mz
             magCount = 1
         }
     }
@@ -388,10 +451,19 @@ class ImuStopDetector(
                 if (hasSeenMagnetometer) lastMagMeanUt else 45.0
             }
             val magStdVal = magStdBySec[sec] ?: if (magSecIdx == sec && magCount > 0) {
-                val m = magSum / magCount
-                sqrt((magSqSum / magCount - m * m).coerceAtLeast(0.0))
+                if (magCount > 2) {
+                    val m = magSum / magCount
+                    sqrt((magSqSum / magCount - m * m).coerceAtLeast(0.0))
+                } else {
+                    0.0
+                }
             } else {
                 lastMagStdUt
+            }
+            val magVecStdVal = magVecStdBySec[sec] ?: if (magSecIdx == sec && magCount > 0) {
+                computeMagVecStd(magCount, magXSum, magXSqSum, magYSum, magYSqSum, magZSum, magZSqSum)
+            } else {
+                lastMagVecStdUt
             }
             val steps5s = stepsInWindow(curEndElapsedNs)
             val walkingBucket = steps5s >= WALKING_MIN_STEPS ||
@@ -411,6 +483,7 @@ class ImuStopDetector(
                     gyroMean = gyroVal,
                     magMean = magMeanVal,
                     magStd = magStdVal,
+                    magVecStd = magVecStdVal,
                     isWalking = walkingBucket,
                     isHandling = handlingBucket
                 )
@@ -435,7 +508,10 @@ class ImuStopDetector(
             walking -> "WALKING / TRANSFER"
             lastGyroMeanRadS >= 0.40 -> "HANDLING"
             inDwell -> "STOPPED"
-            lastMeanMag >= lastExitTh + 0.12 || lastMagStdUt >= 4.5 -> "ACCEL / BRAKE"
+            lastMeanMag >= lastExitTh + 0.12 ||
+                lastMagStdUt >= 4.0 ||
+                lastMagVecStdUt >= 7.5 ||
+                lastMagDeltaUt >= 12.0 -> "ACCEL / BRAKE"
             else -> "CRUISING"
         }
         val roughLabel = when {
@@ -444,9 +520,9 @@ class ImuStopDetector(
             else -> "Rough"
         }
         val magLabel = when {
-            lastMagStdUt < 1.5 -> "Idle"
-            lastMagStdUt < 4.5 -> "Cruising"
-            else -> "Traction Surge"
+            lastMagStdUt >= 4.0 || lastMagVecStdUt >= 7.5 || lastMagDeltaUt >= 12.0 -> "Traction Surge"
+            lastMagStdUt >= 1.4 || lastMagVecStdUt >= 3.0 || lastMagDeltaUt >= 3.5 -> "Cruising"
+            else -> "Idle"
         }
         liveSummary = LiveImuSummary(
             motionState = motionState,
@@ -454,6 +530,8 @@ class ImuStopDetector(
             roughnessLabel = roughLabel,
             magFieldUt = lastMagMeanUt,
             magStdUt = lastMagStdUt,
+            magVecStdUt = lastMagVecStdUt,
+            magDeltaUt = lastMagDeltaUt,
             magTractionLabel = magLabel,
             stepCount = totalSteps,
             mlStopProbability = lastMlStopProb
@@ -496,43 +574,61 @@ class ImuStopDetector(
         val ls5 = medianSlice(lo5, idx) { it.stdMag }
         var lmin5 = Double.POSITIVE_INFINITY
         var msMax5 = 0.0
+        var mvsMax5 = 0.0
         for (k in lo5..idx) {
             val bk = buckets[k]
             if (bk.meanMag < lmin5) lmin5 = bk.meanMag
             if (bk.magStd > msMax5) msMax5 = bk.magStd
+            if (bk.magVecStd > mvsMax5) mvsMax5 = bk.magVecStd
         }
         val gm5 = medianSlice(lo5, idx) { it.gyroMean }
         val ms5 = medianSlice(lo5, idx) { it.magStd }
+        val mvs5 = medianSlice(lo5, idx) { it.magVecStd }
+        val deltaStart = maxOf(1, idx - 4)
         var md5 = 0.0
-        for (k in maxOf(1, idx - 4)..idx) {
-            val d = kotlin.math.abs(buckets[k].magMean - buckets[k - 1].magMean)
-            if (d > md5) md5 = d
+        val mdMed5 = if (deltaStart <= idx) {
+            val deltas = DoubleArray(idx - deltaStart + 1)
+            for (k in deltaStart..idx) {
+                val d = kotlin.math.abs(buckets[k].magMean - buckets[k - 1].magMean)
+                deltas[k - deltaStart] = d
+                if (d > md5) md5 = d
+            }
+            deltas.sort()
+            val mid = deltas.size / 2
+            if (deltas.size % 2 == 1) deltas[mid] else 0.5 * (deltas[mid - 1] + deltas[mid])
+        } else {
+            0.0
         }
 
         if (!isWalk && !isHand) {
             mlNonWalkMed5.add(lm5)
             mlNonWalkStd5.add(ls5)
             mlNonWalkMagStd5.add(ms5)
+            mlNonWalkMagVecStd5.add(mvs5)
             if (mlNonWalkMed5.size > 480) {
                 mlNonWalkMed5.removeAt(0)
                 mlNonWalkStd5.removeAt(0)
                 mlNonWalkMagStd5.removeAt(0)
+                mlNonWalkMagVecStd5.removeAt(0)
             }
         }
         val p15: Double
         val p75: Double
         val sp75: Double
         val mp75: Double
+        val mvp75: Double
         if (mlNonWalkMed5.size >= 30) {
             p15 = percentileTrailing(mlNonWalkMed5, 0.15)
             p75 = percentileTrailing(mlNonWalkMed5, 0.75)
             sp75 = percentileTrailing(mlNonWalkStd5, 0.75)
             mp75 = percentileTrailing(mlNonWalkMagStd5, 0.75)
+            mvp75 = percentileTrailing(mlNonWalkMagVecStd5, 0.75)
         } else {
             p15 = 0.12
             p75 = 0.38
             sp75 = 0.20
             mp75 = 2.5
+            mvp75 = 4.5
         }
         val prev5 = if (mlMed5History.size >= 5) mlMed5History[mlMed5History.size - 5] else lm5
         mlMed5History.add(lm5)
@@ -552,7 +648,11 @@ class ImuStopDetector(
             msMax5,
             ms5 / maxOf(0.5, mp75),
             md5,
-            steps5s.toDouble()
+            steps5s.toDouble(),
+            mvs5,
+            mvsMax5,
+            mvs5 / maxOf(0.5, mvp75),
+            mdMed5
         )
     }
 

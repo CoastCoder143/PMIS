@@ -25,7 +25,7 @@ from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_sc
 from sklearn.utils.class_weight import compute_sample_weight
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODEL_VERSION = "imu_ml_gbdt_v1.0.0"
+MODEL_VERSION = "imu_ml_gbdt_v1.1.0"
 
 FEATURE_NAMES = [
     "lin_med5_rel",
@@ -42,6 +42,10 @@ FEATURE_NAMES = [
     "mag_std_ratio",
     "mag_delta_max5",
     "steps_5s",
+    "mag_vec_std_med5",
+    "mag_vec_std_max5",
+    "mag_vec_std_ratio",
+    "mag_delta_med5",
 ]
 
 TRAINING_RIDES = [
@@ -69,6 +73,11 @@ TRAINING_RIDES = [
         "Dec10",
         REPO_ROOT / "data/field_recordings/sm_a326b_ew24_ew1_20261212/databases/pmis_local.pmis.sqlite",
         "mrt_auto_1796898149390_85cb87",
+    ),
+    (
+        "Dec12",
+        REPO_ROOT / "data/field_recordings/sm_a326b_ew26_ew1_20261213/databases/pmis_local.pmis.sqlite",
+        "mrt_auto_1797042545835_a76aba",
     ),
 ]
 
@@ -105,13 +114,15 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
     l_by: dict[int, list[float]] = {}
     g_by: dict[int, list[float]] = {}
     m_by: dict[int, list[float]] = {}
+    mxyz_by: dict[int, list[tuple[float, float, float]]] = {}
     sec_ts: dict[int, tuple[int, int]] = {}
 
     for st, u, e, x, y, z in rows:
         sec = (int(e) - origin) // 1_000_000_000
         if sec < 0:
             continue
-        mag = math.sqrt(float(x) ** 2 + float(y) ** 2 + float(z) ** 2)
+        fx, fy, fz = float(x), float(y), float(z)
+        mag = math.sqrt(fx * fx + fy * fy + fz * fz)
         if st == "linear_acceleration":
             l_by.setdefault(sec, []).append(mag)
             sec_ts[sec] = (int(u), int(e))
@@ -119,6 +130,7 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
             g_by.setdefault(sec, []).append(mag)
         elif st == "magnetometer":
             m_by.setdefault(sec, []).append(mag)
+            mxyz_by.setdefault(sec, []).append((fx, fy, fz))
 
     gps_label: dict[int, int] = {}
     prev = None
@@ -143,11 +155,13 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
     raw_lstd: list[float] = []
     raw_mmean: list[float] = []
     raw_mstd: list[float] = []
+    raw_mvstd: list[float] = []
     raw_gyro: list[float] = []
     hist_med5: list[float] = []
     nw_meds: list[float] = []
     nw_stds: list[float] = []
     nw_mstds: list[float] = []
+    nw_mvstds: list[float] = []
     X_all: list[list[float]] = []
     y_all: list[int] = []
     sec_list: list[int] = []
@@ -158,12 +172,20 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
         lv = l_by[sec]
         gv = g_by.get(sec, [0.0])
         mv = m_by.get(sec, [45.0])
+        mxyz = mxyz_by.get(sec, [])
         u, e = sec_ts[sec]
         lm = sum(lv) / len(lv)
         ls = float(np.std(lv)) if len(lv) > 1 else 0.0
         gm = sum(gv) / len(gv)
         mm = sum(mv) / len(mv)
         ms = float(np.std(mv)) if len(mv) > 2 else 0.0
+        if len(mxyz) > 2:
+            vx = float(np.var([p[0] for p in mxyz]))
+            vy = float(np.var([p[1] for p in mxyz]))
+            vz = float(np.var([p[2] for p in mxyz]))
+            mvs = math.sqrt(max(0.0, vx + vy + vz))
+        else:
+            mvs = 0.0
 
         while sp < len(steps) and steps[sp] < e - 5_000_000_000:
             sp += 1
@@ -177,6 +199,7 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
         raw_lstd.append(ls)
         raw_mmean.append(mm)
         raw_mstd.append(ms)
+        raw_mvstd.append(mvs)
         raw_gyro.append(gm)
 
         lm5 = float(np.median(raw_lmean[max(0, idx - 4) : idx + 1]))
@@ -186,8 +209,11 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
         gm5 = float(np.median(raw_gyro[max(0, idx - 4) : idx + 1]))
         ms5 = float(np.median(raw_mstd[max(0, idx - 4) : idx + 1]))
         msmax5 = max(raw_mstd[max(0, idx - 4) : idx + 1])
+        mvs5 = float(np.median(raw_mvstd[max(0, idx - 4) : idx + 1]))
+        mvsmax5 = max(raw_mvstd[max(0, idx - 4) : idx + 1])
         deltas = [abs(raw_mmean[k] - raw_mmean[k - 1]) for k in range(max(1, idx - 4), idx + 1)]
         md5 = max(deltas) if deltas else 0.0
+        mdmed5 = float(np.median(deltas)) if deltas else 0.0
 
         is_walk = (st5 >= 2) or (lm >= 1.15 and gm < 0.35)
         is_hand = (not is_walk) and gm >= 0.35 and ms < 4.5
@@ -195,6 +221,7 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
             nw_meds.append(lm5)
             nw_stds.append(ls5)
             nw_mstds.append(ms5)
+            nw_mvstds.append(mvs5)
 
         w240 = nw_meds[-240:]
         if len(w240) >= 30:
@@ -202,8 +229,9 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
             p75 = float(np.percentile(w240, 75))
             sp75 = float(np.percentile(nw_stds[-240:], 75))
             mp75 = float(np.percentile(nw_mstds[-240:], 75))
+            mvp75 = float(np.percentile(nw_mvstds[-240:], 75))
         else:
-            p15, p75, sp75, mp75 = 0.12, 0.38, 0.20, 2.5
+            p15, p75, sp75, mp75, mvp75 = 0.12, 0.38, 0.20, 2.5, 4.5
 
         prev5 = hist_med5[-5] if len(hist_med5) >= 5 else lm5
         hist_med5.append(lm5)
@@ -223,6 +251,10 @@ def extract_ride_features(db_path: Path, journey_id: str) -> tuple[np.ndarray, n
             ms5 / max(0.5, mp75),
             md5,
             float(st5),
+            mvs5,
+            mvsmax5,
+            mvs5 / max(0.5, mvp75),
+            mdmed5,
         ]
         X_all.append(feat)
         sec_list.append(sec)
@@ -264,6 +296,24 @@ def _export_gbdt_json(clf: GradientBoostingClassifier, loro_metrics: dict[str, A
     }
 
 
+def _per_ride_balanced_weights(
+    ride_keys: list[str],
+    data: dict[str, tuple[np.ndarray, np.ndarray, list[int], list[int]]],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Assemble training matrices with equal total weight per ride so long rides do not dominate shorter ones."""
+    Xs, ys, ws = [], [], []
+    for k in ride_keys:
+        mask = data[k][1] >= 0
+        xk = data[k][0][mask]
+        yk = data[k][1][mask]
+        wk = compute_sample_weight("balanced", yk)
+        wk = wk / wk.sum() * 1000.0
+        Xs.append(xk)
+        ys.append(yk)
+        ws.append(wk)
+    return np.vstack(Xs), np.concatenate(ys), np.concatenate(ws)
+
+
 def main() -> None:
     data = {}
     for name, dbp, jid in TRAINING_RIDES:
@@ -272,10 +322,9 @@ def main() -> None:
         data[name] = extract_ride_features(dbp, jid)
 
     per_ride = []
-    for hold in [r[0] for r in TRAINING_RIDES]:
-        X_tr = np.vstack([data[k][0][data[k][1] >= 0] for k in data if k != hold])
-        y_tr = np.concatenate([data[k][1][data[k][1] >= 0] for k in data if k != hold])
-        sw = compute_sample_weight("balanced", y_tr)
+    ride_names = [r[0] for r in TRAINING_RIDES]
+    for hold in ride_names:
+        X_tr, y_tr, sw = _per_ride_balanced_weights([k for k in ride_names if k != hold], data)
         X_te = data[hold][0][data[hold][1] >= 0]
         y_te = data[hold][1][data[hold][1] >= 0]
 
@@ -307,10 +356,8 @@ def main() -> None:
         "per_ride": per_ride,
     }
 
-    # Final fit on all 5 GPS-labeled rides
-    X_all = np.vstack([data[k][0][data[k][1] >= 0] for k in data])
-    y_all = np.concatenate([data[k][1][data[k][1] >= 0] for k in data])
-    sw_all = compute_sample_weight("balanced", y_all)
+    # Final fit on all GPS-labeled rides with equal per-ride weighting
+    X_all, y_all, sw_all = _per_ride_balanced_weights(ride_names, data)
     final_clf = GradientBoostingClassifier(
         n_estimators=40,
         max_depth=3,
@@ -333,11 +380,11 @@ def main() -> None:
     # Feature importances & honest benchmark markdown report
     importances = sorted(zip(FEATURE_NAMES, final_clf.feature_importances_.tolist()), key=lambda x: -x[1])
     lines = [
-        "# On-Device IMU ML Stop Classifier Benchmark (`imu_ml_gbdt_v1.0.0`)",
+        f"# On-Device IMU ML Stop Classifier Benchmark (`{MODEL_VERSION}`)",
         "",
         f"- **Trained:** `{payload['trained_at_utc']}`",
-        f"- **Model:** `GradientBoostingClassifier(n_estimators=40, max_depth=3, lr=0.08)` exported as pure JSON (`{len(text)} bytes`)",
-        f"- **Dataset:** `{len(y_all)}` clean GPS-labeled 1 s windows (`stop={(y_all == 1).sum()}`, `move={(y_all == 0).sum()}`) across 5 `SM-A326B` EWL rides",
+        f"- **Model:** `GradientBoostingClassifier(n_estimators=40, max_depth=3, lr=0.08)` exported as pure JSON (`{len(text)} bytes`, `{len(FEATURE_NAMES)}` features, per-ride equal-weight class balance)",
+        f"- **Dataset:** `{len(y_all)}` clean GPS-labeled 1 s windows (`stop={(y_all == 1).sum()}`, `move={(y_all == 0).sum()}`) across {len(TRAINING_RIDES)} `SM-A326B` EWL rides (including `Dec12` with `EW3->EW1` pocket mode)",
         "",
         "## Leave-One-Ride-Out (LORO) Cross-Validation",
         "",
@@ -355,7 +402,7 @@ def main() -> None:
         "## Top Feature Importances",
         "",
     ])
-    for fname, imp in importances[:8]:
+    for fname, imp in importances[:10]:
         lines.append(f"- `{fname}`: `{imp:.4f}`")
     lines.append("")
     (REPO_ROOT / "docs/IMU_ML_BENCHMARK.md").write_text("\n".join(lines), encoding="utf-8")

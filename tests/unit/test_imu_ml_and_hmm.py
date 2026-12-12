@@ -26,6 +26,8 @@ class ImuMlAndHmmTest(unittest.TestCase):
         self.assertTrue(ASSET_JSON.exists())
         self.assertEqual(MODEL_JSON.read_text(encoding="utf-8"), ASSET_JSON.read_text(encoding="utf-8"))
         self.assertEqual(self.model.model_version, IMU_ML_ALGORITHM_VERSION)
+        self.assertEqual(self.model.model_version, "imu_ml_gbdt_v1.1.0")
+        self.assertEqual(len(self.model.feature_names), 18)
 
         rows = []
         base_ns = 10_000_000_000

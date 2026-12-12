@@ -1,12 +1,15 @@
 # Project Status (PROJECT_STATUS.md)
 
-**Last Updated:** 2026-12-12  
+**Last Updated:** 2026-12-13  
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-PMIS **v0.9.0 (`versionCode=11`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): adds a **`17.3 KB` pure-JSON on-device GBDT IMU stop classifier (`imu_ml_gbdt_v1.0.0`, LORO ROC-AUC `0.9153`)**, an offline **Viterbi HMM multi-sensor sequence matcher (`hmm_fusion_v1.0.0`)** + Termux-compatible CLI outputting CSV + PocketPal-ready `ride_brief.txt`, and **Smart Active Learning (`ActiveCollectionAdvisor`)** to focus collection only on under-mapped stations (`< 3` Wi-Fi APs).
+PMIS **v0.10.0 (`versionCode=12`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): upgrades live magnetic motor sensing with **GPS-calibrated 3D magnetic traction classification (`Idle` / `Cruising` / `Traction Surge`)** and retrains the pure-JSON on-device **GBDT IMU stop classifier (`imu_ml_gbdt_v1.1.0`, `17.8 KB`, 18 features, LORO ROC-AUC `0.9296`)** across **6 rides (`6,398 s`) including `2026-12-12` (`EW26 → EW1` + `EW3 → EW1` pocket mode)** with equal per-ride weighting (`24/24` Dec 8, `23/23` Dec 10, `26/26` Dec 12).
 
 ## Completed Work
+- **PMIS v0.10.0 3D Magnetic Traction Classifier + 6-Ride `imu_ml_gbdt_v1.1.0` (`2026-12-13`):**
+  - Analyzed `2026-12-12` `EW26 → EW1` ride (`70.80 min`, `0` dropped samples, `2,958` fresh GPS fixes at `3.3 m` avg acc, `17/17` GPS stations incl. `EW2` L3 at `22.2 m`, `26/26` ML stops, `26` radio matches, `3` manual confirms, `457` clean APs across `25` EWL stations) plus `EW3 → EW1` **pocket test** (`328` GPS fixes down to `1.7 m`, `3/3` ML & radio matches).
+  - Implemented 3D magnetometer variance (`magVecStdUt`) & 1 s total-field shift (`magDeltaUt`) in `ImuStopDetector.kt`, `MrtRecordingService.kt`, and `MrtRecordingActivity.kt`, and mirrored 18 causal features + per-ride equal weighting into `train_imu_stop_classifier.py` and `imu_ml_classifier.py` (`docs/IMU_ML_BENCHMARK.md`, `DECISIONS.md` ADR-016).
 - **PMIS v0.9.0 On-Device ML + Viterbi HMM + Active Collection (`2026-12-12`):**
   - Trained & exported `imu_stop_gbdt_v1.json` (`17,288 bytes`, 40 trees, depth 3) on `3,591` GPS-labeled 1 s buckets across 5 real `SM-A326B` rides (mean LORO AUC `0.9153`, F1 `0.7451`; documented in `docs/IMU_ML_BENCHMARK.md`). Implemented pure Kotlin (`ImuStopMlModel.kt`, `ImuMlAssetRepository.kt`) and pure Python (`imu_ml_classifier.py`) evaluators.
   - Built `hmm_station_matcher.py` (`hmm_fusion_v1.0.0`) + `tools/export/fuse_journey_hmm.py` CLI (verified `100%` station sequence recovery on Dec 8 & Dec 10 rides, bridging `EW16`/`EW4` Wi-Fi gaps cleanly).

@@ -511,6 +511,8 @@ class MrtRecordingService : Service() {
                 putExtra("roughness_label", live.roughnessLabel)
                 putExtra("mag_ut", live.magFieldUt)
                 putExtra("mag_std_ut", live.magStdUt)
+                putExtra("mag_vec_std_ut", live.magVecStdUt)
+                putExtra("mag_delta_ut", live.magDeltaUt)
                 putExtra("mag_traction_label", live.magTractionLabel)
                 live.mlStopProbability?.let { putExtra("ml_stop_prob", it) }
             }

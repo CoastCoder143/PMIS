@@ -255,6 +255,8 @@ class MrtRecordingActivity : AppCompatActivity() {
         val roughLabel = intent.getStringExtra("roughness_label") ?: "Smooth"
         val magUt = intent.getDoubleExtra("mag_ut", 0.0)
         val magStd = intent.getDoubleExtra("mag_std_ut", 0.0)
+        val magVecStd = intent.getDoubleExtra("mag_vec_std_ut", 0.0)
+        val magDelta = intent.getDoubleExtra("mag_delta_ut", 0.0)
         val magLabel = intent.getStringExtra("mag_traction_label") ?: "Idle"
         val mlStopProb = if (intent.hasExtra("ml_stop_prob")) intent.getDoubleExtra("ml_stop_prob", 0.0) else null
         val activeMapped = intent.getIntExtra("active_line_mapped", 0)
@@ -311,7 +313,7 @@ class MrtRecordingActivity : AppCompatActivity() {
             val mlTag = mlStopProb?.let { " (ML ${(it * 100).toInt()}%)" } ?: ""
             appendLine("Motion: $motionState$mlTag | Steps: $steps")
             appendLine("Roughness: ${"%.3f".format(roughRms)} m/s² ($roughLabel)")
-            appendLine("Magnetics: ${"%.0f".format(magUt)} µT (σ=${"%.1f".format(magStd)} — $magLabel)")
+            appendLine("Magnetics: ${"%.0f".format(magUt)} µT (σ=${"%.1f".format(magStd)}, 3D=${"%.1f".format(magVecStd)}, Δ=${"%.1f".format(magDelta)} — $magLabel)")
             appendLine("IMU: $samples samples (~${"%.1f".format(accelHz)} Hz accel)")
             appendLine("Latest station: $latest | Next: $next")
             append("GPS events: $stnEvents | Radio matches: $radioMatches | IMU stops: $imuStops")

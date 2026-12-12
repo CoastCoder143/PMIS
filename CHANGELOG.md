@@ -1,5 +1,15 @@
 # Changelog (CHANGELOG.md)
 
+## [0.10.0] - 2026-12-13
+### Added
+- **GPS-Calibrated 3D Magnetic Traction Classifier (`ImuStopDetector.kt`, `MrtRecordingService.kt`, `MrtRecordingActivity.kt`):** Added full 3D magnetometer vector variance (`magVecStdUt = sqrt(var_x + var_y + var_z)`) and 1 s total-field shift (`magDeltaUt`) tracking alongside scalar `magStdUt`, calibrated directly against `2,958` fresh GPS fixes (`3.3 m` avg accuracy) on the `2026-12-12` `EW26 → EW1` ride (`Idle` `< 1.4 / 3.0 / 3.5 µT` vs. `Cruising` `>= 1.4 / 3.0 / 3.5 µT` vs. `Traction Surge` `>= 4.0 / 7.5 / 12.0 µT`). Live status now displays `Magnetics: <µT> (σ=..., 3D=..., Δ=... — <label>)`.
+- **Per-Ride Balanced 6-Ride 18-Feature IMU ML Retrain (`imu_ml_gbdt_v1.1.0`):** Retrained the causal GBDT stop classifier across `6,398` GPS-labeled 1 s buckets spanning all 6 `SM-A326B` EWL rides (adding `2,807 s` from `2026-12-12`, including `EW3 → EW1` pocket mode) with 4 new 3D magnetic features (`mag_vec_std_med5`, `mag_vec_std_max5`, `mag_vec_std_ratio`, `mag_delta_med5`) and equal per-ride class-balanced sample weighting (`17,766 bytes` pure JSON; **6-ride LORO mean ROC-AUC `0.9296`**, `Dec12` hold-out AUC **`0.9488`**; zero regressions: **`24/24`** Dec 8, **`23/23`** Dec 10, **`26/26`** Dec 12).
+- **Unit Tests:** Updated ML parity assertions to `imu_ml_gbdt_v1.1.0` (`18` features) and added `liveImuSummaryClassifies3dMagneticTractionStates` testing constant-norm 3D vector swings and `Δ >= 12 µT` traction surges.
+
+### Verified (Field Data — `2026-12-12` `EW26 → EW1`, 70.80 min + Pocket Test `EW3 → EW1`)
+- Verified `v0.9.0` live on `SM-A326B` (`2,958` fresh GPS fixes at `3.3 m` avg acc, `17/17` above-ground GPS stations including `EW2 Tampines` L3 centroid at `22.17 m` even inside pocket, `26/26` consecutive ML stops, `26` automatic radio matches with only `3` manual confirms vs. `12` previously, offline `station_wifi_fingerprints` expanded `216 → 457` clean APs across `25` EWL stations).
+- Verified `EW3 → EW1` **pocket mode** (`328` GPS fixes down to `1.7 m` at `EW1`, `3/3` ML stops, `3/3` radio matches) and exported fused HMM timetable (`26/26`, `Missing=0`).
+
 ## [0.9.0] - 2026-12-12
 ### Added
 - **Tiny On-Device GBDT IMU Stop Classifier (`imu_ml_gbdt_v1.0.0`):** Trained a 40-tree depth-3 gradient boosted model (`tools/train_imu_ml/train_imu_stop_classifier.py`) across `3,591` GPS-labeled 1 s sensor windows from 5 real `SM-A326B` EWL rides using 14 causal ride-normalized accel/gyro/mag/step features (**mean LORO ROC-AUC `0.9153`, F1 `0.7451`**; `17,288 bytes` pure JSON asset `imu_stop_gbdt_v1.json`). Implemented zero-dependency evaluators in Kotlin (`ImuStopMlModel.kt` + `ImuMlAssetRepository.kt` + `ImuStopDetector.kt`) and Python (`imu_ml_classifier.py`).

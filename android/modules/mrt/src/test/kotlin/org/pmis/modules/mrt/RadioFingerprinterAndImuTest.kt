@@ -528,8 +528,8 @@ class RadioFingerprinterAndImuTest {
         val modelFile = candidates.firstOrNull { it.exists() }
         assertNotNull("Expected imu_stop_gbdt_v1.json in assets", modelFile)
         val model = ImuStopMlModel.fromJson(modelFile!!.readText(Charsets.UTF_8))
-        assertEquals("imu_ml_gbdt_v1.0.0", model.modelVersion)
-        assertEquals(14, model.featureNames.size)
+        assertEquals("imu_ml_gbdt_v1.1.0", model.modelVersion)
+        assertEquals(18, model.featureNames.size)
 
         val det = ImuStopDetector(mlModel = model)
         val samples = mutableListOf<MotionSample>()
@@ -556,8 +556,52 @@ class RadioFingerprinterAndImuTest {
         val dep = events.filter { it.eventType == "imu_stop_departure" }
         assertEquals(1, arr.size)
         assertEquals(1, dep.size)
-        assertEquals("imu_ml_gbdt_v1.0.0", arr.first().algorithmVersion)
+        assertEquals("imu_ml_gbdt_v1.1.0", arr.first().algorithmVersion)
         assertEquals("imu_ml_gbdt_hysteresis", arr.first().detectionMethod)
+    }
+
+    @Test
+    fun liveImuSummaryClassifies3dMagneticTractionStates() {
+        val det = ImuStopDetector()
+        val baseUtc = 1_765_000_000_000L
+        val baseNs = 10_000_000_000L
+
+        fun feedSec(sec: Int, sampleGen: (Int) -> Triple<Float, Float, Float>) {
+            val batch = mutableListOf<MotionSample>()
+            for (k in 0 until 20) {
+                val ns = baseNs + sec * 1_000_000_000L + k * 50_000_000L
+                val utc = baseUtc + sec * 1000L + k * 50L
+                val (mx, my, mz) = sampleGen(k)
+                batch += MotionSample("magnetometer", utc, ns, mx, my, mz, 3)
+                batch += MotionSample("linear_acceleration", utc, ns, 0.10f, 0.0f, 0.0f, 3)
+                batch += MotionSample("gyroscope", utc, ns, 0.03f, 0.0f, 0.0f, 3)
+            }
+            det.processBatch(batch)
+        }
+
+        // Sec 0..1: quiet station idle -> Idle
+        feedSec(0) { k -> Triple(45f + (if (k % 2 == 0) 0.2f else -0.2f), 0f, 0f) }
+        feedSec(1) { k -> Triple(45f + (if (k % 2 == 0) 0.2f else -0.2f), 0f, 0f) }
+        feedSec(2) { k -> Triple(45f + (if (k % 2 == 0) 0.2f else -0.2f), 0f, 0f) }
+        assertEquals("Idle", det.liveSummary.magTractionLabel)
+
+        // Sec 3 (triggers completion of Sec 2): wait, feed Sec 3 with constant-norm 3D swing (|B|=45 constant, 3D std ~5.2 uT)
+        feedSec(3) { k ->
+            if (k % 2 == 0) Triple(45.0f, 0.0f, 0.0f) else Triple(43.8f, 10.32f, 0.0f)
+        }
+        // Trigger completion of Sec 3 by feeding start of Sec 4
+        feedSec(4) { k ->
+            if (k % 2 == 0) Triple(45.0f, 0.0f, 0.0f) else Triple(43.8f, 10.32f, 0.0f)
+        }
+        assertTrue(det.liveSummary.magStdUt < 0.5)
+        assertTrue("Expected 3D vec std >= 3.0, got ${det.liveSummary.magVecStdUt}", det.liveSummary.magVecStdUt >= 3.0)
+        assertEquals("Cruising", det.liveSummary.magTractionLabel)
+
+        // Strong 1 s shift Delta >= 12 uT -> Traction Surge
+        feedSec(5) { _ -> Triple(62.0f, 0.0f, 0.0f) }
+        feedSec(6) { _ -> Triple(62.0f, 0.0f, 0.0f) }
+        assertTrue("Expected delta >= 12 uT, got ${det.liveSummary.magDeltaUt}", det.liveSummary.magDeltaUt >= 12.0)
+        assertEquals("Traction Surge", det.liveSummary.magTractionLabel)
     }
 
     @Test
