@@ -10,10 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pyproj import Geod
+try:
+    from pyproj import Geod
+except ImportError:
+    Geod = None  # type: ignore[assignment,misc]
 
 EARTH_RADIUS_M = 6371008.8
-GEOD = Geod(ellps="WGS84")
+GEOD = Geod(ellps="WGS84") if Geod is not None else None
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -27,7 +30,9 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def geodesic_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """WGS84 ellipsoidal geodesic distance in metres."""
+    """WGS84 ellipsoidal geodesic distance in metres (falls back to Haversine when pyproj absent)."""
+    if GEOD is None:
+        return haversine_m(lat1, lon1, lat2, lon2)
     _, _, dist = GEOD.inv(lon1, lat1, lon2, lat2)
     return float(dist)
 
