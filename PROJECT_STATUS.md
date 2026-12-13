@@ -4,9 +4,13 @@
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-PMIS **v0.11.0 (`versionCode=13`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): adds **pedometer-triggered 2-line interchange auto-switching (`>= 60` steps; preserves 3-line hubs)**, **Wi-Fi-dead `ActiveCollectionAdvisor` Cell fallback (`EW16`)**, **onset/offset braking & launch edge snapping**, and **1-tap Radio Map JSON export/import + Clear Journeys (Keep Radio Map)**. Historical raw SQLite recordings (`Dec 7`–`Dec 13`, `708.6 MB`) have been verified & archived onto PC, and the phone compacted with all **`722` clean Wi-Fi APs across `39` stations + `94` Cell towers across `40` stations** intact.
+PMIS **v0.12.0 (`versionCode=14`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): adds **multi-line HMM leg segmentation (`--line AUTO` default in `fuse_journey_hmm.py`)**, **cross-line rolling-baseline resets + ML phone-check hold**, and **lean 3-stream 50 Hz IMU persistence** (~40% smaller future recordings while PC hosts all historical data & analysis).
 
 ## Completed Work
+- **PMIS v0.12.0 Multi-Line HMM Segmentation, Cross-Line Baseline Reset & Lean IMU (`2026-12-13`):**
+  - Implemented `fuse_multiline_journey_hmm` (`hmm_multiline_v1.0.0`) to split journeys across `>= 60`-step transfer walks & `line_switch` events, infer each leg's MRT line, and reconstruct multi-line journeys end-to-end (`EWL ↔ CCL ↔ NEL`).
+  - Added per-train rolling baseline resets (`resetTrainBaseline()` on `25+ s` transfer walks & `line_switch`) and `12 s` idle-motor gyro-handling hold across `ImuStopDetector.kt` and `imu_ml_classifier.py`.
+  - Updated `MotionSensorCollector.kt` to log `linear_acceleration` + `gyroscope` + `magnetometer` + `step_detector` (~40% storage savings vs. logging redundant `accelerometer` + `gravity`).
 - **PMIS v0.11.0 Multi-Line Interchange + Edge Snapping + Radio Map Backup (`2026-12-13`):**
   - Pulled `708,583,424`-byte SQLite (`integrity_check=ok`) containing `6` EWL/CCL/NEL journeys including `2026-12-13` outbound (`EW26 → EW21/CC22 → CC13/NE12 → NE18`, `60.7m`, `0` drops) & return (`NE15 → NE12/CC13 → CC22/EW21 → EW26`, `53.9m`, `0` drops).
   - Measured `0.0%` Platform A vs. B fixed BSSID overlap at `Buona Vista` & `Serangoon` and clean `270–318` step interchange walks (`132–165 s`), motivating automatic 2-line pedometer switching + Platform B re-anchoring.

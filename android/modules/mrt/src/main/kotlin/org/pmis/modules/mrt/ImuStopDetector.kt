@@ -164,6 +164,9 @@ class ImuStopDetector(
     private val mlMed5History = ArrayList<Double>()
     private var lastMlStopProb: Double? = null
     private var nextEvalIdx = 0
+    private var mlWalkStreakSec = 0
+    private var mlLastWalkSecIdx = -999L
+    private var mlHandlingHoldStreak = 0
 
     // Hysteresis dwell tracking
     private var inDwell = false
@@ -188,6 +191,18 @@ class ImuStopDetector(
 
     val isCurrentlyStationary: Boolean
         get() = inDwell
+
+    /**
+     * Resets causal rolling quantiles when transferring between trains/lines (different rolling
+     * stock has different vibration/traction signatures).
+     */
+    fun resetTrainBaseline() {
+        mlNonWalkMed5.clear()
+        mlNonWalkStd5.clear()
+        mlNonWalkMagStd5.clear()
+        mlNonWalkMagVecStd5.clear()
+        mlMed5History.clear()
+    }
 
     fun processBatch(samples: List<MotionSample>): List<DetectedStationEvent> {
         if (samples.isEmpty()) return emptyList()
@@ -468,6 +483,14 @@ class ImuStopDetector(
             }
             val steps5s = stepsInWindow(curEndElapsedNs)
             val magDeltaVal = if (buckets.isNotEmpty()) kotlin.math.abs(magMeanVal - buckets.last().magMean) else 0.0
+            if (steps5s >= WALKING_MIN_STEPS) {
+                if (sec - mlLastWalkSecIdx > 30L) mlWalkStreakSec = 0
+                mlWalkStreakSec++
+                mlLastWalkSecIdx = sec
+            } else if (mlWalkStreakSec >= 25 && (sec - mlLastWalkSecIdx) in 1L..3L) {
+                resetTrainBaseline()
+                mlWalkStreakSec = 0
+            }
             val walkingBucket = steps5s >= WALKING_MIN_STEPS ||
                 (mean >= config.walkingAccelFallbackMps2 && gyroVal < config.handlingGyroThresholdRadS)
             val handlingBucket = !walkingBucket &&
@@ -718,12 +741,37 @@ class ImuStopDetector(
                     dwellStartIdx = idx
                     handlingHoldStreak = 0
                     quietVibHoldStreak = 0
+                    mlHandlingHoldStreak = 0
                 }
-            } else if (walkingNow || pSmooth < mlModel.exitProb) {
-                closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
-                inDwell = false
-                handlingHoldStreak = 0
-                quietVibHoldStreak = 0
+            } else {
+                val lo5 = maxOf(0, idx - 4)
+                val recentGyroMed = medianSlice(lo5, idx) { it.gyroMean }
+                val recentMagMed = medianSlice(lo5, idx) { it.magStd }
+                var anyHandling5 = false
+                for (k in lo5..idx) {
+                    if (buckets[k].isHandling) {
+                        anyHandling5 = true
+                        break
+                    }
+                }
+                val recentHandling = anyHandling5 || recentGyroMed >= 0.22
+                val motorStillIdle = b.magStd < 3.5 && recentMagMed < 2.8
+                val holdAcrossHandling = !walkingNow &&
+                    pSmooth < mlModel.exitProb &&
+                    recentHandling &&
+                    motorStillIdle &&
+                    mlHandlingHoldStreak < 12
+                if (holdAcrossHandling) {
+                    mlHandlingHoldStreak++
+                } else {
+                    mlHandlingHoldStreak = 0
+                    if (walkingNow || pSmooth < mlModel.exitProb) {
+                        closeActiveDwell(idx - 1)?.let { emitted.addAll(acceptDwell(it)) }
+                        inDwell = false
+                        handlingHoldStreak = 0
+                        quietVibHoldStreak = 0
+                    }
+                }
             }
 
             val pending = pendingStop

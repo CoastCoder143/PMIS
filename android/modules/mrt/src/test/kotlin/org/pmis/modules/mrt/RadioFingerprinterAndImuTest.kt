@@ -722,4 +722,45 @@ class RadioFingerprinterAndImuTest {
         assertTrue("Expected onset snapped past braking (arrS >= 53), got $arrS", arrS >= 53.0)
         assertTrue("Expected departure before full cruise (depS <= 83), got $depS", depS <= 83.0)
     }
+
+    @Test
+    fun imuMlHoldsStopAcrossBriefGyroPhoneCheckAndResetsTrainBaseline() {
+        val candidates = listOf(
+            java.io.File("../../app/src/main/assets/imu_stop_gbdt_v1.json"),
+            java.io.File("android/app/src/main/assets/imu_stop_gbdt_v1.json"),
+            java.io.File("app/src/main/assets/imu_stop_gbdt_v1.json")
+        )
+        val model = ImuStopMlModel.fromJson(candidates.first { it.exists() }.readText(Charsets.UTF_8))
+        val det = ImuStopDetector(mlModel = model)
+        val samples = mutableListOf<MotionSample>()
+        val baseUtc = 1_765_000_000_000L
+        val baseNs = 10_000_000_000L
+
+        fun addSec(sec: Int, linMag: Float, magAmp: Float, gyro: Float = 0.04f) {
+            for (k in 0 until 20) {
+                val ns = baseNs + sec * 1_000_000_000L + k * 50_000_000L
+                val utc = baseUtc + sec * 1000L + k * 50L
+                val magVal = if (k % 2 == 0) 45f - magAmp else 45f + magAmp
+                samples += MotionSample("linear_acceleration", utc, ns, linMag, 0f, 0f, 3)
+                samples += MotionSample("gyroscope", utc, ns, gyro, 0f, 0f, 3)
+                samples += MotionSample("magnetometer", utc, ns, magVal, 0f, 0f, 3)
+            }
+        }
+
+        // 50 s cruise -> 8 s quiet stop -> 5 s phone check (gyro=0.65, motor idle 0.7 uT) -> 18 s quiet stop -> 45 s cruise
+        for (s in 0 until 50) addSec(s, 0.48f, 4.0f)
+        for (s in 50 until 58) addSec(s, 0.11f, 0.7f)
+        for (s in 58 until 63) addSec(s, 0.46f, 0.7f, gyro = 0.65f)
+        for (s in 63 until 81) addSec(s, 0.11f, 0.7f)
+        for (s in 81 until 126) addSec(s, 0.48f, 4.0f)
+
+        val events = det.processBatch(samples) + det.flush()
+        val arr = events.filter { it.eventType == "imu_stop_arrival" }
+        val dep = events.filter { it.eventType == "imu_stop_departure" }
+        assertEquals(1, arr.size)
+        assertEquals(1, dep.size)
+        val durS = (dep.first().eventElapsedNs - arr.first().eventElapsedNs) / 1e9
+        assertTrue("Expected single merged stop >=25s across phone check, got $durS", durS >= 25.0)
+        det.resetTrainBaseline()
+    }
 }

@@ -8,6 +8,7 @@ priors via monotonic Viterbi dynamic programming.
 
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
 from typing import Any
@@ -359,6 +360,17 @@ def fuse_journey_hmm(
             best_path = path
             best_margins = margins
 
+    if not best_path:
+        return {
+            "algorithm_version": HMM_ALGORITHM_VERSION,
+            "line_code": line_code,
+            "direction": best_dir,
+            "matched_stops": [],
+            "missing_stations": [],
+            "total_score": 0.0,
+            "unmatched_reason": f"No monotonic sequence of {len(stops)} stops fits within line {line_code} ({len(fwd_seq)} stations)",
+        }
+
     matched_stops: list[dict[str, Any]] = []
     missing_stations: list[dict[str, Any]] = []
 
@@ -429,4 +441,324 @@ def fuse_journey_hmm(
         "matched_stops": matched_stops,
         "missing_stations": missing_stations,
         "total_score": round(best_score, 2),
+    }
+
+
+def _extract_transfer_boundaries(
+    step_timestamps_ns: list[int] | None,
+    line_switch_events: list[dict[str, Any]] | None,
+    min_walk_steps: int = 60,
+    max_step_gap_ns: int = 30_000_000_000,
+) -> list[dict[str, Any]]:
+    """Detect physical interchange transfer walks and explicit line_switch boundaries."""
+    boundaries: list[dict[str, Any]] = []
+    if step_timestamps_ns:
+        sorted_steps = sorted(int(ns) for ns in step_timestamps_ns)
+        clusters: list[dict[str, int]] = []
+        for ns in sorted_steps:
+            if not clusters or (ns - clusters[-1]["end_ns"]) > max_step_gap_ns:
+                clusters.append({"start_ns": ns, "end_ns": ns, "steps": 1})
+            else:
+                clusters[-1]["end_ns"] = ns
+                clusters[-1]["steps"] += 1
+        for cl in clusters:
+            if cl["steps"] >= min_walk_steps:
+                boundaries.append({
+                    "split_ns": (cl["start_ns"] + cl["end_ns"]) // 2,
+                    "start_ns": cl["start_ns"],
+                    "end_ns": cl["end_ns"],
+                    "walk_steps": cl["steps"],
+                    "duration_s": round((cl["end_ns"] - cl["start_ns"]) / 1e9, 1),
+                    "source": "step_walk_burst",
+                    "from_line": None,
+                    "to_line": None,
+                    "via_station": None,
+                })
+
+    for ev in sorted(line_switch_events or [], key=lambda e: int(e["event_elapsed_ns"])):
+        ev_ns = int(ev["event_elapsed_ns"])
+        meta: dict[str, Any] = {}
+        raw_json = ev.get("supporting_evidence_json")
+        if isinstance(raw_json, str) and raw_json.strip():
+            try:
+                meta = json.loads(raw_json)
+            except Exception:
+                meta = {}
+        from_line = meta.get("from_line")
+        to_line = meta.get("to_line")
+        via_stn = meta.get("via_station") or ev.get("station_id")
+
+        nearby = [
+            b for b in boundaries
+            if -480_000_000_000 <= (b["split_ns"] - ev_ns) <= 180_000_000_000
+        ]
+        if nearby:
+            best_b = min(nearby, key=lambda b: abs(b["split_ns"] - ev_ns))
+            best_b["from_line"] = best_b["from_line"] or from_line
+            best_b["to_line"] = best_b["to_line"] or to_line
+            best_b["via_station"] = best_b["via_station"] or via_stn
+        else:
+            boundaries.append({
+                "split_ns": ev_ns,
+                "start_ns": ev_ns,
+                "end_ns": ev_ns,
+                "walk_steps": 0,
+                "duration_s": 0.0,
+                "source": "line_switch_event",
+                "from_line": from_line,
+                "to_line": to_line,
+                "via_station": via_stn,
+            })
+
+    boundaries.sort(key=lambda b: b["split_ns"])
+    return boundaries
+
+
+def _infer_leg_line_code(
+    network: MrtNetwork,
+    leg_stops: list[dict[str, Any]],
+    locations: list[dict[str, Any]],
+    wifi_obs: list[dict[str, Any]],
+    wifi_idx: dict[str, list[dict[str, Any]]],
+    hotspot_bssids: set[str],
+    manuals: list[dict[str, Any]],
+    hint_line: str | None = None,
+    fallback_line: str = "EWL",
+) -> str:
+    """Identify the most probable MRT line for a single contiguous leg using manuals, GPS, and Wi-Fi."""
+    if not leg_stops:
+        return hint_line or fallback_line
+    t0 = int(leg_stops[0]["start_elapsed_ns"]) - 30_000_000_000
+    t1 = int(leg_stops[-1]["end_elapsed_ns"]) + 30_000_000_000
+
+    stn_lines: dict[str, set[str]] = defaultdict(set)
+    for m in network.memberships:
+        if m.get("branch_name") == "non_operational":
+            continue
+        sid = m.get("station_id")
+        if sid in network.stations and network.stations[sid].operational_status == "operational":
+            stn_lines[sid].add(m["line_code"])
+
+    line_scores: dict[str, float] = defaultdict(float)
+    if hint_line and hint_line in network.lines:
+        line_scores[hint_line] += 6.0
+
+    # Manuals inside leg
+    for m in manuals:
+        ens = int(m["confirmed_elapsed_ns"])
+        if t0 <= ens <= t1:
+            sid = m.get("confirmed_station_id")
+            ls = stn_lines.get(sid, set())
+            pts = 10.0 if len(ls) == 1 else 2.5
+            for lc in ls:
+                line_scores[lc] += pts
+
+    # Fresh GPS near operational stations during each stop in the leg
+    fresh_gps = [
+        loc
+        for loc in locations
+        if loc.get("provider") == "gps"
+        and loc.get("is_fresh", 1)
+        and (loc.get("accuracy_m") is None or float(loc["accuracy_m"]) <= 25.0)
+        and t0 <= int(loc["elapsed_realtime_ns"]) <= t1
+    ]
+    for st in leg_stops:
+        s_ns, e_ns = int(st["start_elapsed_ns"]), int(st["end_elapsed_ns"])
+        win = [g for g in fresh_gps if (s_ns - 10_000_000_000) <= int(g["elapsed_realtime_ns"]) <= (e_ns + 10_000_000_000)]
+        if not win:
+            continue
+        lat = sorted(float(g["latitude"]) for g in win)[len(win) // 2]
+        lon = sorted(float(g["longitude"]) for g in win)[len(win) // 2]
+        near_sid = None
+        best_d = 160.0
+        for sid, stn in network.stations.items():
+            if stn.operational_status != "operational":
+                continue
+            d = haversine_m(lat, lon, stn.latitude, stn.longitude)
+            if d < best_d:
+                best_d = d
+                near_sid = sid
+        if near_sid:
+            ls = stn_lines.get(near_sid, set())
+            pts = 6.0 if len(ls) == 1 else 1.5
+            for lc in ls:
+                line_scores[lc] += pts
+
+        w_win = [w for w in wifi_obs if (s_ns - 15_000_000_000) <= int(w["elapsed_realtime_ns"]) <= (e_ns + 15_000_000_000)]
+        w_scores, _ = _score_wifi_window(w_win, wifi_idx, hotspot_bssids)
+        for sid, ws in w_scores.items():
+            ls = stn_lines.get(sid, set())
+            factor = 2.0 if len(ls) == 1 else 0.5
+            for lc in ls:
+                line_scores[lc] += min(3.0, ws) * factor
+
+    # Exclude lines with fewer stations than detected stops in this leg
+    valid_candidates = [
+        (sc, lc)
+        for lc, sc in line_scores.items()
+        if len(ordered_line_stations(network, lc)) >= len(leg_stops)
+    ]
+    if valid_candidates:
+        valid_candidates.sort(reverse=True)
+        return valid_candidates[0][1]
+    return hint_line or fallback_line
+
+
+def fuse_multiline_journey_hmm(
+    network: MrtNetwork,
+    stops: list[dict[str, Any]],
+    locations: list[dict[str, Any]],
+    wifi_obs: list[dict[str, Any]],
+    cell_obs: list[dict[str, Any]],
+    wifi_fps: list[dict[str, Any]],
+    cell_fps: list[dict[str, Any]],
+    manual_confirmations: list[dict[str, Any]] | None = None,
+    line_switch_events: list[dict[str, Any]] | None = None,
+    step_timestamps_ns: list[int] | None = None,
+    prior_edge_seconds: dict[tuple[str, str], float] | None = None,
+    fallback_line_code: str = "EWL",
+) -> dict[str, Any]:
+    """Split a multi-line MRT journey across interchange walks / line switches and run per-leg HMM."""
+    if not stops:
+        return {
+            "algorithm_version": "hmm_multiline_v1.0.0",
+            "line_code": "AUTO",
+            "direction": "multi",
+            "legs": [],
+            "transfers": [],
+            "matched_stops": [],
+            "missing_stations": [],
+            "total_score": 0.0,
+        }
+
+    wifi_idx: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    hotspot_bssids: set[str] = set()
+    for fp in wifi_fps:
+        b = str(fp["bssid"]).lower()
+        if is_excluded_wifi_ap(b, fp.get("ssid")):
+            continue
+        if fp.get("is_mobile_hotspot"):
+            hotspot_bssids.add(b)
+        wifi_idx[b].append(fp)
+    manuals = [m for m in (manual_confirmations or []) if m.get("confirmed_station_id")]
+
+    raw_bounds = _extract_transfer_boundaries(step_timestamps_ns, line_switch_events)
+    first_stop_ns = int(stops[0]["start_elapsed_ns"])
+    last_stop_ns = int(stops[-1]["end_elapsed_ns"])
+    active_bounds = [
+        b for b in raw_bounds
+        if first_stop_ns < b["split_ns"] < last_stop_ns
+    ]
+
+    leg_groups: list[tuple[list[dict[str, Any]], dict[str, Any] | None]] = []
+    cur_start_idx = 0
+    for b in active_bounds:
+        split_idx = cur_start_idx
+        while split_idx < len(stops):
+            stop_center_ns = (int(stops[split_idx]["start_elapsed_ns"]) + int(stops[split_idx]["end_elapsed_ns"])) // 2
+            if stop_center_ns >= b["split_ns"]:
+                break
+            split_idx += 1
+        if cur_start_idx < split_idx < len(stops):
+            leg_groups.append((stops[cur_start_idx:split_idx], b))
+            cur_start_idx = split_idx
+    leg_groups.append((stops[cur_start_idx:], None))
+
+    if len(leg_groups) == 1:
+        lc = _infer_leg_line_code(
+            network, leg_groups[0][0], locations, wifi_obs, wifi_idx, hotspot_bssids, manuals,
+            fallback_line=fallback_line_code,
+        )
+        res = fuse_journey_hmm(
+            network=network,
+            line_code=lc,
+            stops=stops,
+            locations=locations,
+            wifi_obs=wifi_obs,
+            cell_obs=cell_obs,
+            wifi_fps=wifi_fps,
+            cell_fps=cell_fps,
+            manual_confirmations=manual_confirmations,
+            prior_edge_seconds=prior_edge_seconds,
+        )
+        for m in res["matched_stops"]:
+            m["line_code"] = lc
+            m["leg_index"] = 1
+        return {
+            **res,
+            "legs": [{"leg_index": 1, "line_code": lc, "direction": res["direction"], "stops": len(res["matched_stops"])}],
+            "transfers": [],
+        }
+
+    stitched_stops: list[dict[str, Any]] = []
+    stitched_missing: list[dict[str, Any]] = []
+    legs_summary: list[dict[str, Any]] = []
+    transfers_summary: list[dict[str, Any]] = []
+    total_score = 0.0
+    prev_hint: str | None = active_bounds[0].get("from_line") if active_bounds else None
+
+    for leg_idx, (leg_stops, out_bound) in enumerate(leg_groups, start=1):
+        t_lo = int(leg_stops[0]["start_elapsed_ns"]) - 45_000_000_000
+        t_hi = int(leg_stops[-1]["end_elapsed_ns"]) + 45_000_000_000
+        if prev_hint is None and leg_idx > 1 and leg_groups[leg_idx - 2][1] is not None:
+            prev_hint = leg_groups[leg_idx - 2][1].get("to_line")
+        lc = _infer_leg_line_code(
+            network=network,
+            leg_stops=leg_stops,
+            locations=locations,
+            wifi_obs=wifi_obs,
+            wifi_idx=wifi_idx,
+            hotspot_bssids=hotspot_bssids,
+            manuals=manuals,
+            hint_line=prev_hint,
+            fallback_line=fallback_line_code,
+        )
+        leg_res = fuse_journey_hmm(
+            network=network,
+            line_code=lc,
+            stops=leg_stops,
+            locations=[g for g in locations if t_lo <= int(g["elapsed_realtime_ns"]) <= t_hi],
+            wifi_obs=[w for w in wifi_obs if t_lo <= int(w["elapsed_realtime_ns"]) <= t_hi],
+            cell_obs=[c for c in cell_obs if t_lo <= int(c["elapsed_realtime_ns"]) <= t_hi],
+            wifi_fps=wifi_fps,
+            cell_fps=cell_fps,
+            manual_confirmations=[m for m in manuals if t_lo <= int(m["confirmed_elapsed_ns"]) <= t_hi],
+            prior_edge_seconds=prior_edge_seconds,
+        )
+        for m in leg_res["matched_stops"]:
+            m["line_code"] = lc
+            m["leg_index"] = leg_idx
+            stitched_stops.append(m)
+        for sk in leg_res["missing_stations"]:
+            sk["leg_index"] = leg_idx
+            sk["line_code"] = lc
+            stitched_missing.append(sk)
+        legs_summary.append({
+            "leg_index": leg_idx,
+            "line_code": lc,
+            "direction": leg_res["direction"],
+            "stops": len(leg_res["matched_stops"]),
+        })
+        total_score += float(leg_res.get("total_score", 0.0))
+        prev_hint = out_bound.get("to_line") if out_bound else None
+        if out_bound is not None:
+            transfers_summary.append({
+                "after_leg": leg_idx,
+                "from_line": lc,
+                "to_line": out_bound.get("to_line"),
+                "via_station": out_bound.get("via_station"),
+                "walk_steps": out_bound["walk_steps"],
+                "duration_s": out_bound["duration_s"],
+                "split_ns": out_bound["split_ns"],
+            })
+
+    return {
+        "algorithm_version": "hmm_multiline_v1.0.0",
+        "line_code": "->".join(l["line_code"] for l in legs_summary),
+        "direction": "multi",
+        "legs": legs_summary,
+        "transfers": transfers_summary,
+        "matched_stops": stitched_stops,
+        "missing_stations": stitched_missing,
+        "total_score": round(total_score, 2),
     }

@@ -152,4 +152,14 @@
   4. Add portable Radio Map JSON export/import and non-destructive `deleteJourneysKeepRadioMap()` + `VACUUM` in `PmisDatabaseHelper` / `MainActivity`, archiving historical raw recordings to PC while keeping phones lightweight (`< 1 MB`) with full offline radio maps preserved.
 - **Consequences:** Automates 2-line interchange transitions without false switches on 3-line hubs, silences `EW16` false prompts, tightens pocket-mode stop boundaries, and protects learned radio maps across devices/cleanups.
 
+## ADR-018: Multi-Line HMM Leg Segmentation, Cross-Line Train Baseline Reset, & Lean 3-Stream 50 Hz IMU Persistence (`v0.12.0`)
+- **Status:** Accepted (2026-12-13)
+- **Context:** Full-day multi-line rides (`2026-12-13` Outbound `EWL ↔ CCL ↔ NEL` & Return `NEL ↔ CCL ↔ EWL`) showed: (1) a 19-stop 3-line ride cannot fit a single 17-station `--line NEL` HMM chain; (2) EWL (`mag_std med 2.76 µT`), CCL C830 (`1.08 µT`), and NEL C751/851 (`3.86 µT`) exhibit distinct rolling-stock baselines, while tapping/checking a phone right on platform arrival (`NE13 Kovan @ 10:34:09–14`, `gyro 0.38–0.71 rad/s`, idle motor) could clear an active stop; and (3) logging all 5 50 Hz IMU streams added `243 MB` in `2 h` because `accelerometer` and `gravity` duplicate `linear_acceleration`.
+- **Decision:**
+  1. Add `fuse_multiline_journey_hmm` (`--line AUTO` default in `fuse_journey_hmm.py`) to split journeys at transfer walk bursts (`>= 60` steps) and `line_switch` events, identify each leg's line automatically, and output one stitched multi-leg CSV + PocketPal brief.
+  2. Reset causal ML rolling quantiles (`resetTrainBaseline()`) after `>= 25 s` transfer walks and on `line_switch`, and hold active ML dwells up to `12 s` during brief quiet-motor phone handling (`imu_ml_classifier.py` + `ImuStopDetector.kt` parity).
+  3. Record `linear_acceleration` + `gyroscope` + `magnetometer` + `step_detector` (falling back to raw `accelerometer` only if hardware `linear_acceleration` is absent) in `MotionSensorCollector.kt`.
+- **Consequences:** Enables 1-command end-to-end HMM reconstruction across multi-line commutes, isolates each train line's vibration/magnetic baseline cleanly, and cuts phone storage growth by ~40% ahead of PC-based analysis.
+
+
 

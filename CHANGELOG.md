@@ -1,5 +1,11 @@
 # Changelog (CHANGELOG.md)
 
+## [0.12.0] - 2026-12-13
+### Added
+- **Multi-Line HMM Segmentation (`fuse_multiline_journey_hmm`, `hmm_multiline_v1.0.0`):** `fuse_journey_hmm.py` now defaults to `--line AUTO`, automatically splitting multi-line journeys at `>= 60`-step interchange walk bursts and `line_switch` events, scoring each leg's MRT line using manual confirmations, fresh GPS, and Wi-Fi fingerprints, running per-leg Viterbi HMM, and stitching end-to-end timetables with transfer walk durations.
+- **Cross-Line Train Baseline Reset & ML Phone-Check Hold (`ImuStopDetector.kt`, `imu_ml_classifier.py`, `MrtRecordingService.kt`):** Resets causal rolling sensor quantiles (`resetTrainBaseline()`) on `line_switch` events and post-`25+ s` transfer walks so different rolling stock (e.g., EWL vs. CCL vs. NEL) start with a clean baseline, and holds active ML dwells up to `12 s` across brief phone handling (`gyro` with idle motor) without splitting or dropping stops.
+- **Lean 3-Stream 50 Hz IMU Persistence (`MotionSensorCollector.kt`):** Skips redundant 50 Hz `TYPE_ACCELEROMETER` and `TYPE_GRAVITY` logging when hardware `TYPE_LINEAR_ACCELERATION` is available (retaining `linear_acceleration`, `gyroscope`, `magnetometer`, and `step_detector`), cutting SQLite growth and USB transfer volume by ~40% with zero analytical loss.
+
 ## [0.11.0] - 2026-12-13
 ### Added
 - **Pedometer-Triggered 2-Line Interchange Auto-Switcher (`GpsStationPassageDetector.kt`, `MrtRecordingService.kt`):** Uses verified step-burst telemetry (`270–318` steps during `Buona Vista` & `Serangoon` transfers vs. `0–11` steps in-carriage) to automatically switch `activeLineCode` to the opposite line (`pedometer_2line_interchange_switch`) after `>= 60` continuous walking steps at any **2-line** interchange (`EW21/CC22`, `NE12/CC13`, `EW12/DT14`, etc.) and re-anchor `RadioStationFingerprinter` for Platform B — while intentionally keeping `3+`-line interchanges (`EW16`, `CC1`, `NS27`) unchanged.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from pmis.algorithms.hmm_station_matcher import fuse_journey_hmm
+from pmis.algorithms.hmm_station_matcher import fuse_journey_hmm, fuse_multiline_journey_hmm
 from pmis.algorithms.imu_ml_classifier import IMU_ML_ALGORITHM_VERSION, ImuStopGbdtModel, detect_imu_dwells_ml
 from pmis.mrt.network import MrtNetwork
 
@@ -145,6 +145,76 @@ class ImuMlAndHmmTest(unittest.TestCase):
         dep_s = (d["end_elapsed_ns"] - base_ns) / 1e9
         self.assertGreaterEqual(arr_s, 53.0)
         self.assertLessEqual(dep_s, 83.0)
+
+    def test_ml_gyro_handling_hold_preserves_stop_during_phone_check(self) -> None:
+        rows = []
+        base_ns = 10_000_000_000
+        base_utc = 1_765_000_000_000
+
+        def add_sec(sec: int, lin_mag: float, mag_amp: float, gyro: float = 0.04) -> None:
+            for k in range(20):
+                ns = base_ns + sec * 1_000_000_000 + k * 50_000_000
+                utc = base_utc + sec * 1000 + k * 50
+                mag_val = 45.0 - mag_amp if k % 2 == 0 else 45.0 + mag_amp
+                rows.append({"sensor_type": "linear_acceleration", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": lin_mag, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "gyroscope", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": gyro, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "magnetometer", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": mag_val, "y": 0.0, "z": 0.0})
+
+        # 50s cruise -> 8s stopped -> 5s phone check (gyro=0.65, idle motor=0.7uT) -> 18s stopped -> 45s cruise
+        for s in range(0, 50):
+            add_sec(s, 0.48, 4.0)
+        for s in range(50, 58):
+            add_sec(s, 0.11, 0.7)
+        for s in range(58, 63):
+            add_sec(s, 0.46, 0.7, gyro=0.65)
+        for s in range(63, 81):
+            add_sec(s, 0.11, 0.7)
+        for s in range(81, 126):
+            add_sec(s, 0.48, 4.0)
+
+        res = detect_imu_dwells_ml(rows, self.model)
+        self.assertEqual(len(res["dwells"]), 1)
+        self.assertGreaterEqual(res["dwells"][0]["dwell_s"], 25.0)
+
+    def test_multiline_hmm_splits_ewl_ccl_journey(self) -> None:
+        base_ns = 100_000_000_000
+        base_utc = 1_765_000_000_000
+        # Leg 1 (EWL reverse): EW22 Dover -> EW21 Buona Vista; Walk 80 steps; Leg 2 (CCL forward/reverse): CC21 Holland Village -> CC20 Farrer Road
+        stops = [
+            {"start_utc_ms": base_utc + 0, "end_utc_ms": base_utc + 40_000, "start_elapsed_ns": base_ns + 0, "end_elapsed_ns": base_ns + 40_000_000_000},
+            {"start_utc_ms": base_utc + 150_000, "end_utc_ms": base_utc + 200_000, "start_elapsed_ns": base_ns + 150_000_000_000, "end_elapsed_ns": base_ns + 200_000_000_000},
+            {"start_utc_ms": base_utc + 460_000, "end_utc_ms": base_utc + 510_000, "start_elapsed_ns": base_ns + 460_000_000_000, "end_elapsed_ns": base_ns + 510_000_000_000},
+            {"start_utc_ms": base_utc + 620_000, "end_utc_ms": base_utc + 665_000, "start_elapsed_ns": base_ns + 620_000_000_000, "end_elapsed_ns": base_ns + 665_000_000_000},
+        ]
+        # 80 walking steps between stop 2 (200s) and stop 3 (460s)
+        steps = [base_ns + 220_000_000_000 + k * 600_000_000 for k in range(80)]
+        ew22 = self.net.stations["EW22"]
+        cc21 = self.net.stations["CC21"]
+        locations = [
+            {"utc_epoch_ms": stops[0]["start_utc_ms"] + 5000, "elapsed_realtime_ns": stops[0]["start_elapsed_ns"] + 5_000_000_000, "latitude": ew22.latitude, "longitude": ew22.longitude, "accuracy_m": 4.0, "provider": "gps", "is_fresh": 1},
+        ]
+        manuals = [
+            {"confirmed_station_id": "CC21", "confirmed_elapsed_ns": stops[2]["start_elapsed_ns"] + 5_000_000_000},
+        ]
+        # Offline CC21 Wi-Fi hint or manual on CC20/CC21
+        res = fuse_multiline_journey_hmm(
+            network=self.net,
+            stops=stops,
+            locations=locations,
+            wifi_obs=[],
+            cell_obs=[],
+            wifi_fps=[],
+            cell_fps=[],
+            manual_confirmations=manuals,
+            step_timestamps_ns=steps,
+            fallback_line_code="EWL",
+        )
+        self.assertEqual(res["algorithm_version"], "hmm_multiline_v1.0.0")
+        self.assertEqual(len(res["legs"]), 2)
+        self.assertEqual(res["legs"][0]["line_code"], "EWL")
+        self.assertEqual(res["legs"][1]["line_code"], "CCL")
+        self.assertEqual([m["station_id"] for m in res["matched_stops"][:2]], ["EW22", "EW21"])
+        self.assertEqual(res["matched_stops"][2]["station_id"], "CC21")
 
 
 if __name__ == "__main__":

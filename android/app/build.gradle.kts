@@ -11,8 +11,8 @@ android {
         applicationId = "org.pmis.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.11.0"
+        versionCode = 14
+        versionName = "0.12.0"
     }
 
     buildTypes {

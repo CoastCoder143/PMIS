@@ -180,6 +180,9 @@ class MrtRecordingService : Service() {
                         if (overrideEvents.isNotEmpty()) {
                             db.insertEvents(jid, overrideEvents)
                             recordedStationsCount += overrideEvents.count { it.eventType == "manual_station_override" }
+                            if (overrideEvents.any { it.eventType == "line_switch" }) {
+                                imuStopDetector?.resetTrainBaseline()
+                            }
                         }
                     }
                     broadcastStatus()
@@ -344,6 +347,7 @@ class MrtRecordingService : Service() {
                 ).orEmpty()
                 if (stepSwitchEvents.isNotEmpty()) {
                     db.insertEvents(jid, stepSwitchEvents)
+                    imuStopDetector?.resetTrainBaseline()
                     curStn?.let { radioFingerprinter?.anchorStation(it, sample.elapsedRealtimeNs) }
                     wifiCollector?.triggerOpportunisticScan()
                     walkBurstSteps = 0
@@ -374,7 +378,12 @@ class MrtRecordingService : Service() {
                     match.event.eventUtcMs,
                     match.event.eventElapsedNs
                 ).orEmpty()
-                if (switchEvents.isNotEmpty()) db.insertEvents(jid, switchEvents)
+                if (switchEvents.isNotEmpty()) {
+                    db.insertEvents(jid, switchEvents)
+                    if (switchEvents.any { it.eventType == "line_switch" }) {
+                        imuStopDetector?.resetTrainBaseline()
+                    }
+                }
                 broadcastStatus()
             }
         }.also { it.start() }
@@ -397,7 +406,12 @@ class MrtRecordingService : Service() {
                     match.event.eventUtcMs,
                     match.event.eventElapsedNs
                 ).orEmpty()
-                if (switchEvents.isNotEmpty()) db.insertEvents(jid, switchEvents)
+                if (switchEvents.isNotEmpty()) {
+                    db.insertEvents(jid, switchEvents)
+                    if (switchEvents.any { it.eventType == "line_switch" }) {
+                        imuStopDetector?.resetTrainBaseline()
+                    }
+                }
                 broadcastStatus()
             }
         }.also { it.start() }

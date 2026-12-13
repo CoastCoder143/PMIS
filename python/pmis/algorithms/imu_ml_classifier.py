@@ -150,6 +150,7 @@ def _estimate_gravity_lpf(vecs: list[tuple[float, float, float]], alpha: float =
 def detect_imu_dwells_ml(
     motion_rows: list[dict[str, Any]],
     model: ImuStopGbdtModel,
+    reset_elapsed_ns: list[int] | None = None,
 ) -> dict[str, Any]:
     """Run causal ML GBDT stop detection over recorded motion_observations rows."""
     lin_rows = [r for r in motion_rows if r.get("sensor_type") == "linear_acceleration"]
@@ -221,8 +222,13 @@ def detect_imu_dwells_ml(
 
     probs: list[float] = []
     walking_flags: list[bool] = []
+    handling_flags: list[bool] = []
     buckets_meta: list[tuple[int, int, int, int, int, float]] = []
     sp = 0
+    walk_streak_sec = 0
+    last_walk_sec = -999
+    pending_resets = sorted(int(ns) for ns in (reset_elapsed_ns or []))
+    reset_ptr = 0
 
     for idx, sec in enumerate(secs):
         lv = l_by[sec]
@@ -250,6 +256,27 @@ def detect_imu_dwells_ml(
         while kp < len(step_ns) and step_ns[kp] <= ee:
             st5 += 1
             kp += 1
+
+        explicit_reset = False
+        while reset_ptr < len(pending_resets) and pending_resets[reset_ptr] <= ee:
+            explicit_reset = True
+            reset_ptr += 1
+
+        if st5 >= 2:
+            if sec - last_walk_sec > 30:
+                walk_streak_sec = 0
+            walk_streak_sec += 1
+            last_walk_sec = sec
+        elif walk_streak_sec >= 25 and 1 <= (sec - last_walk_sec) <= 3:
+            explicit_reset = True
+            walk_streak_sec = 0
+
+        if explicit_reset:
+            nw_meds.clear()
+            nw_stds.clear()
+            nw_mstds.clear()
+            nw_mvstds.clear()
+            hist_med5.clear()
 
         raw_lmean.append(lm)
         raw_lstd.append(ls)
@@ -315,6 +342,7 @@ def detect_imu_dwells_ml(
         ]
         probs.append(model.predict_proba(feat))
         walking_flags.append(is_walk)
+        handling_flags.append(is_hand)
         buckets_meta.append((sec, su, se, eu, ee, lm))
 
     sm_probs = [
@@ -325,12 +353,21 @@ def detect_imu_dwells_ml(
     raw_dwells: list[tuple[int, int]] = []
     in_dwell = False
     d_start = 0
+    handling_hold = 0
     for i, p in enumerate(sm_probs):
         if not in_dwell:
             if not walking_flags[i] and p >= model.enter_prob:
                 in_dwell = True
                 d_start = i
+                handling_hold = 0
         else:
+            lo5 = max(0, i - 4)
+            recent_handling = any(handling_flags[lo5 : i + 1]) or _median(raw_gyro[lo5 : i + 1]) >= 0.22
+            motor_idle = raw_mstd[i] < 3.5 and _median(raw_mstd[lo5 : i + 1]) < 2.8
+            if not walking_flags[i] and p < model.exit_prob and recent_handling and motor_idle and handling_hold < 12:
+                handling_hold += 1
+                continue
+            handling_hold = 0
             if walking_flags[i] or p < model.exit_prob:
                 end_i = i - 1
                 if end_i >= d_start:

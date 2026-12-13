@@ -27,6 +27,7 @@ class MotionSensorCollector(
     private val minIntervalNs: Long = (1_000_000_000L / targetHz.coerceIn(1, 200))
     private var started = false
     private var startElapsedNs: Long = 0L
+    private var primaryAccelLabel: String = "linear_acceleration"
 
     @Volatile
     var sampleCount: Long = 0L
@@ -58,13 +59,21 @@ class MotionSensorCollector(
         stepCount = 0L
         lastStepElapsedNs = 0L
         val periodUs = (1_000_000 / targetHz.coerceIn(1, 200))
-        val types = listOf(
-            Sensor.TYPE_ACCELEROMETER,
-            Sensor.TYPE_LINEAR_ACCELERATION,
-            Sensor.TYPE_GYROSCOPE,
-            Sensor.TYPE_GRAVITY,
-            Sensor.TYPE_MAGNETIC_FIELD
-        )
+        val hasLinear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
+        primaryAccelLabel = if (hasLinear) "linear_acceleration" else "accelerometer"
+        val types = if (hasLinear) {
+            listOf(
+                Sensor.TYPE_LINEAR_ACCELERATION,
+                Sensor.TYPE_GYROSCOPE,
+                Sensor.TYPE_MAGNETIC_FIELD
+            )
+        } else {
+            listOf(
+                Sensor.TYPE_ACCELEROMETER,
+                Sensor.TYPE_GYROSCOPE,
+                Sensor.TYPE_MAGNETIC_FIELD
+            )
+        }
         for (t in types) {
             sensorManager.getDefaultSensor(t)?.let { sensor ->
                 sensorManager.registerListener(this, sensor, periodUs, maxReportLatencyUs)
@@ -151,7 +160,7 @@ class MotionSensorCollector(
         }
         buffer.add(sample)
         sampleCount++
-        if (label == "accelerometer") accelCount++
+        if (label == primaryAccelLabel) accelCount++
         if (label == "step_detector" || buffer.size >= 100) {
             flush()
         }
