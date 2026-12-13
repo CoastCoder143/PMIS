@@ -173,6 +173,20 @@ $gpxPoints  </trkseg></trk>
         )
     }
 
+    fun exportRadioMapBackup(context: Context, dbHelper: PmisDatabaseHelper): ExportResult {
+        val exportDir = File(context.filesDir, "exports/radio_map").apply { mkdirs() }
+        val stamp = Instant.now().epochSecond
+        val outFile = File(exportDir, "pmis_radio_map_$stamp.json")
+        outFile.writeText(dbHelper.exportRadioMapJson(), Charsets.UTF_8)
+        val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/PMIS/radio_map/"
+        val saved = if (copyToPublicDownloads(context, outFile, relativePath)) 1 else 0
+        return ExportResult(
+            internalFiles = listOf(outFile),
+            publicDirLabel = "Downloads/PMIS/radio_map",
+            publicSavedCount = saved
+        )
+    }
+
     private fun mimeTypeFor(fileName: String): String = when {
         fileName.endsWith(".csv") -> "text/csv"
         fileName.endsWith(".geojson") -> "application/geo+json"

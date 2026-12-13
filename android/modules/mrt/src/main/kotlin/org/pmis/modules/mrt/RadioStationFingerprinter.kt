@@ -118,6 +118,8 @@ class RadioStationFingerprinter(
     private val wifiIndex = HashMap<String, MutableMap<String, MutableWifiFp>>()
     private val mobileHotspotBssids = HashSet<String>()
     private val stationWifiCounts = HashMap<String, Int>()
+    private val stationCellCounts = HashMap<String, Int>()
+    private val stationCellMaxSamples = HashMap<String, Int>()
 
     // cellKey -> (stationId -> fp)
     private val cellIndex = HashMap<String, MutableMap<String, MutableCellFp>>()
@@ -196,6 +198,12 @@ class RadioStationFingerprinter(
 
     /** Returns count of clean stationary non-hotspot Wi-Fi APs currently indexed for [stationId]. */
     fun wifiApCountForStation(stationId: String): Int = stationWifiCounts[stationId] ?: 0
+
+    /** Returns count of valid cellular towers currently indexed for [stationId]. */
+    fun cellTowerCountForStation(stationId: String): Int = stationCellCounts[stationId] ?: 0
+
+    /** Returns max sample count of any cellular tower indexed for [stationId] (proxy for repeat visits). */
+    fun cellMaxSamplesForStation(stationId: String): Int = stationCellMaxSamples[stationId] ?: 0
 
     /**
      * Anchor a known station (from GPS arrival, manual confirm, or boarding selection) so nearby
@@ -334,12 +342,22 @@ class RadioStationFingerprinter(
             }
         }
         var validCell = 0
+        val perStationCell = HashMap<String, Int>()
+        val perStationCellMax = HashMap<String, Int>()
         for ((_, stnMap) in cellIndex) {
             validCell++
-            stations.addAll(stnMap.keys)
+            for ((sid, fp) in stnMap) {
+                stations.add(sid)
+                perStationCell[sid] = (perStationCell[sid] ?: 0) + 1
+                perStationCellMax[sid] = maxOf(perStationCellMax[sid] ?: 0, fp.sampleCount)
+            }
         }
         stationWifiCounts.clear()
         stationWifiCounts.putAll(perStationWifi)
+        stationCellCounts.clear()
+        stationCellCounts.putAll(perStationCell)
+        stationCellMaxSamples.clear()
+        stationCellMaxSamples.putAll(perStationCellMax)
         learnedWifiApCount = validWifi
         learnedCellTowerCount = validCell
         learnedStationCount = stations.size

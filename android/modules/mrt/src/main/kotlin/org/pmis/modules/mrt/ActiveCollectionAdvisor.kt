@@ -2,8 +2,9 @@ package org.pmis.modules.mrt
 
 /**
  * Advises live active-learning collection so PMIS stays silent at well-mapped stations
- * (>= [minWifiApsPerStation] stationary APs) and triggers extra Wi-Fi scans + gentle user prompts
- * only when approaching/stopped at under-mapped stations along the active MRT line.
+ * (>= [minWifiApsPerStation] stationary APs OR Wi-Fi-dead tunnels with >= [minCellTowersFallback]
+ * repeat-verified cell towers) and triggers extra Wi-Fi scans + gentle user prompts only when
+ * approaching/stopped at under-mapped stations along the active MRT line.
  */
 data class ActiveCollectionAdvice(
     val activeLineCode: String?,
@@ -19,28 +20,50 @@ data class ActiveCollectionAdvice(
 
 class ActiveCollectionAdvisor(
     private val network: MrtNetworkGraph,
-    private val minWifiApsPerStation: Int = 3
+    private val minWifiApsPerStation: Int = 3,
+    private val minCellTowersFallback: Int = 2,
+    private val minCellSamplesFallback: Int = 2
 ) {
     fun evaluate(
         activeLineCode: String?,
         currentOrNextStationId: String?,
         apCountLookup: (String) -> Int
+    ): ActiveCollectionAdvice = evaluate(
+        activeLineCode = activeLineCode,
+        currentOrNextStationId = currentOrNextStationId,
+        apCountLookup = apCountLookup,
+        cellTowerLookup = { 0 },
+        cellMaxSamplesLookup = { 0 }
+    )
+
+    fun evaluate(
+        activeLineCode: String?,
+        currentOrNextStationId: String?,
+        apCountLookup: (String) -> Int,
+        cellTowerLookup: (String) -> Int,
+        cellMaxSamplesLookup: (String) -> Int
     ): ActiveCollectionAdvice {
+        fun isMapped(sid: String): Boolean {
+            if (apCountLookup(sid) >= minWifiApsPerStation) return true
+            return cellTowerLookup(sid) >= minCellTowersFallback &&
+                cellMaxSamplesLookup(sid) >= minCellSamplesFallback
+        }
+
         val lineStations = if (!activeLineCode.isNullOrBlank()) {
             network.operationalStationsOnLine(activeLineCode)
         } else {
             emptyList()
         }
-        val mapped = lineStations.count { apCountLookup(it.stationId) >= minWifiApsPerStation }
+        val mapped = lineStations.count { isMapped(it.stationId) }
         val underMapped = lineStations
-            .filter { apCountLookup(it.stationId) < minWifiApsPerStation }
+            .filter { !isMapped(it.stationId) }
             .map { it.stationId }
 
         val targetStn = currentOrNextStationId?.let { network.stations[it] }
         val targetApCount = targetStn?.let { apCountLookup(it.stationId) } ?: 0
-        val needsData = targetStn != null && targetApCount < minWifiApsPerStation
-        val prompt = if (needsData && targetStn != null) {
-            "★ Needs Wi-Fi map: ${targetStn.stationId} ${targetStn.stationName} ($targetApCount/$minWifiApsPerStation APs) — tap Confirm Next when stopped"
+        val needsData = targetStn != null && !isMapped(targetStn.stationId)
+        val prompt = if (needsData) {
+            "★ Needs Wi-Fi map: ${targetStn!!.stationId} ${targetStn.stationName} ($targetApCount/$minWifiApsPerStation APs) — tap Confirm Next when stopped"
         } else {
             null
         }

@@ -120,7 +120,9 @@ data class GpsDetectorConfig(
     val minStationaryDurationS: Double = 8.0,
     val unexpectedStopMinDurationS: Double = 12.0,
     val departureConfirmFixes: Int = 3,
-    val maxDepartureAccuracyM: Double = 25.0
+    val maxDepartureAccuracyM: Double = 25.0,
+    val interchangeAutoSwitchMinSteps: Int = 60,
+    val interchangeAutoSwitchCooldownS: Double = 240.0
 )
 
 /**
@@ -171,6 +173,8 @@ class GpsStationPassageDetector(
     private var prevValidFix: LocationSample? = null
     private var lastValidGpsNs: Long? = null
     private var activeUsedGnss: Boolean = true
+    private var lastStepSwitchStationId: String? = null
+    private var lastStepSwitchElapsedNs: Long = 0L
 
     val latestStationName: String?
         get() = (activeStation ?: lastStationId?.let { network.stations[it] })?.stationName
@@ -185,6 +189,37 @@ class GpsStationPassageDetector(
     fun nextExpectedStationName(): String? {
         val targetId = nextExpectedStationId() ?: return null
         return network.stations[targetId]?.stationName
+    }
+
+    fun onInterchangeWalkSteps(
+        stepsSinceArrival: Int,
+        utcMs: Long,
+        elapsedNs: Long
+    ): List<DetectedStationEvent> {
+        if (stepsSinceArrival < config.interchangeAutoSwitchMinSteps) return emptyList()
+        val refId = activeStation?.stationId ?: lastStationId ?: return emptyList()
+        val prevLine = activeLineCode ?: return emptyList()
+        val lines = network.linesForStation(refId)
+        if (lines.size != 2 || prevLine !in lines) return emptyList()
+        val cooldownNs = (config.interchangeAutoSwitchCooldownS * 1_000_000_000.0).toLong()
+        if (lastStepSwitchStationId == refId && (elapsedNs - lastStepSwitchElapsedNs) < cooldownNs) {
+            return emptyList()
+        }
+        val newLine = lines.firstOrNull { it != prevLine } ?: return emptyList()
+        activeLineCode = newLine
+        inferredDirection = null
+        lastStepSwitchStationId = refId
+        lastStepSwitchElapsedNs = elapsedNs
+        return listOf(
+            buildLineSwitchEvent(
+                fromLine = prevLine,
+                toLine = newLine,
+                viaStationId = refId,
+                utcMs = utcMs,
+                elapsedNs = elapsedNs,
+                method = "pedometer_2line_interchange_switch"
+            )
+        )
     }
 
     /**

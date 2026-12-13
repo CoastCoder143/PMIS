@@ -113,6 +113,39 @@ class ImuMlAndHmmTest(unittest.TestCase):
         self.assertEqual([m["station_id"] for m in res["matched_stops"]], ["EW24", "EW23", "EW22", "EW21", "EW20"])
         self.assertEqual(res["missing_stations"], [])
 
+    def test_edge_snapping_tightens_early_braking_and_late_launch_edges(self) -> None:
+        rows = []
+        base_ns = 10_000_000_000
+        base_utc = 1_765_000_000_000
+
+        def add_sec(sec: int, lin_mag: float, mag_amp: float, base_field: float = 45.0) -> None:
+            for k in range(20):
+                ns = base_ns + sec * 1_000_000_000 + k * 50_000_000
+                utc = base_utc + sec * 1000 + k * 50
+                mag_val = base_field - mag_amp if k % 2 == 0 else base_field + mag_amp
+                rows.append({"sensor_type": "linear_acceleration", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": lin_mag, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "gyroscope", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": 0.03, "y": 0.0, "z": 0.0})
+                rows.append({"sensor_type": "magnetometer", "utc_epoch_ms": utc, "elapsed_realtime_ns": ns, "x": mag_val, "y": 0.0, "z": 0.0})
+
+        for s in range(0, 50):
+            add_sec(s, 0.45, 3.5)
+        for s in range(50, 56):
+            add_sec(s, 0.09, 4.0, base_field=45.0 if s % 2 == 0 else 56.0)
+        for s in range(56, 78):
+            add_sec(s, 0.09, 0.6, base_field=45.0)
+        for s in range(78, 82):
+            add_sec(s, 0.28, 4.5, base_field=45.0)
+        for s in range(82, 127):
+            add_sec(s, 0.48, 4.0, base_field=45.0)
+
+        res = detect_imu_dwells_ml(rows, self.model)
+        self.assertEqual(len(res["dwells"]), 1)
+        d = res["dwells"][0]
+        arr_s = (d["start_elapsed_ns"] - base_ns) / 1e9
+        dep_s = (d["end_elapsed_ns"] - base_ns) / 1e9
+        self.assertGreaterEqual(arr_s, 53.0)
+        self.assertLessEqual(dep_s, 83.0)
+
 
 if __name__ == "__main__":
     unittest.main()

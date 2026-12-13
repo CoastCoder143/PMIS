@@ -211,6 +211,7 @@ def detect_imu_dwells_ml(
     raw_mmean: list[float] = []
     raw_mstd: list[float] = []
     raw_mvstd: list[float] = []
+    raw_mdelta: list[float] = []
     raw_gyro: list[float] = []
     hist_med5: list[float] = []
     nw_meds: list[float] = []
@@ -255,6 +256,7 @@ def detect_imu_dwells_ml(
         raw_mmean.append(mm)
         raw_mstd.append(ms)
         raw_mvstd.append(mvs)
+        raw_mdelta.append(abs(mm - raw_mmean[-2]) if len(raw_mmean) >= 2 else 0.0)
         raw_gyro.append(gm)
 
         lm5 = _median(raw_lmean[max(0, idx - 4) : idx + 1])
@@ -352,6 +354,28 @@ def detect_imu_dwells_ml(
     dwells: list[dict[str, Any]] = []
     events: list[dict[str, Any]] = []
     for idx, (s_i, e_i) in enumerate(merged, start=1):
+        # Onset/offset edge snapping: advance past smooth braking/coasting into first 3 s settled
+        # stop window, and trim trailing magnetic traction launch seconds.
+        max_s = min(e_i - model.min_dwell_s, s_i + 24)
+        for k in range(s_i, max_s + 1):
+            w_end = min(e_i, k + 2)
+            w_len = w_end - k + 1
+            has_brake = any(
+                raw_mstd[j] >= 3.2 or raw_mvstd[j] >= 6.0 or raw_mdelta[j] >= 7.5
+                for j in range(k, w_end + 1)
+            )
+            mean_dm = sum(raw_mdelta[j] for j in range(k, w_end + 1)) / w_len
+            if probs[k] >= 0.65 and not has_brake and mean_dm < 4.5 and raw_lmean[k] < 0.24:
+                s_i = k
+                break
+        min_e = max(s_i + model.min_dwell_s, e_i - 12)
+        while e_i > min_e:
+            mag_launch = raw_mstd[e_i] >= 3.2 or raw_mvstd[e_i] >= 6.0 or raw_mdelta[e_i] >= 7.5
+            if probs[e_i] < 0.72 and (mag_launch or raw_lmean[e_i] >= 0.24):
+                e_i -= 1
+            else:
+                break
+
         first = buckets_meta[s_i]
         last = buckets_meta[e_i]
         dur_s = round((last[4] - first[2]) / 1e9, 2)

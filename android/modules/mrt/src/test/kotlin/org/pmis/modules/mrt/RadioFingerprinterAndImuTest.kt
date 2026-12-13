@@ -622,4 +622,104 @@ class RadioFingerprinterAndImuTest {
         assertEquals("EW25", needAdvice.targetStationId)
         assertTrue(needAdvice.promptMessage!!.contains("Chinese Garden"))
     }
+
+    @Test
+    fun activeCollectionAdvisorMarksWifiDeadStationMappedViaCellFallback() {
+        val net = sampleNetwork()
+        val advisor = ActiveCollectionAdvisor(net, minWifiApsPerStation = 3, minCellTowersFallback = 2, minCellSamplesFallback = 2)
+        val apCounts = mapOf("EW26" to 6, "EW25" to 0, "EW21" to 4)
+        val cellCounts = mapOf("EW25" to 2)
+        val cellMaxSamples = mapOf("EW25" to 3)
+
+        val advice = advisor.evaluate(
+            activeLineCode = "EWL",
+            currentOrNextStationId = "EW25",
+            apCountLookup = { apCounts[it] ?: 0 },
+            cellTowerLookup = { cellCounts[it] ?: 0 },
+            cellMaxSamplesLookup = { cellMaxSamples[it] ?: 0 }
+        )
+        assertEquals(3, advice.mappedStations)
+        assertFalse(advice.nextStationNeedsData)
+        assertNull(advice.promptMessage)
+        assertTrue(advice.underMappedPreview.isEmpty())
+    }
+
+    @Test
+    fun pedometerAutoSwitches2LineInterchangeButPreserves3LineHub() {
+        val lines = mapOf(
+            "EWL" to MrtLine("EWL", "East West Line", "SMRT", false, false, "operational"),
+            "CCL" to MrtLine("CCL", "Circle Line", "SMRT", true, false, "operational"),
+            "NEL" to MrtLine("NEL", "North East Line", "SBS Transit", true, false, "operational"),
+            "TEL" to MrtLine("TEL", "Thomson-East Coast Line", "SMRT", true, false, "operational")
+        )
+        val stations = mapOf(
+            "EW21" to MrtStation("EW21", "Buona Vista", "EW21/CC22", 1.3072, 103.7900, "mixed_interchange", "operational", true),
+            "EW16" to MrtStation("EW16", "Outram Park", "EW16/NE3/TE17", 1.2802, 103.8394, "underground", "operational", true)
+        )
+        val memberships = listOf(
+            MrtMembership("EW21", "EWL", "EW21", 21, "mainline"),
+            MrtMembership("EW21", "CCL", "CC22", 24, "loop"),
+            MrtMembership("EW16", "EWL", "EW16", 16, "mainline"),
+            MrtMembership("EW16", "NEL", "NE3", 3, "mainline"),
+            MrtMembership("EW16", "TEL", "TE17", 17, "mainline")
+        )
+        val net = MrtNetworkGraph(lines, stations, emptyList(), memberships)
+
+        // 2-line interchange (EW21: EWL + CCL) -> 50 steps below threshold keeps EWL; 65 steps auto-switches EWL -> CCL
+        val det2 = GpsStationPassageDetector(net, initialLineCode = "EWL", initialBoardingStationId = "EW21")
+        assertTrue(det2.onInterchangeWalkSteps(50, 1_765_000_000_000L, 100_000_000_000L).isEmpty())
+        assertEquals("EWL", det2.activeLineCode)
+
+        val swEvents = det2.onInterchangeWalkSteps(65, 1_765_000_050_000L, 150_000_000_000L)
+        assertEquals(1, swEvents.size)
+        assertEquals("line_switch", swEvents.first().eventType)
+        assertEquals("pedometer_2line_interchange_switch", swEvents.first().detectionMethod)
+        assertEquals("CCL", det2.activeLineCode)
+
+        // 3-line hub (EW16: EWL + NEL + TEL) -> stays on EWL regardless of walking step count
+        val det3 = GpsStationPassageDetector(net, initialLineCode = "EWL", initialBoardingStationId = "EW16")
+        assertTrue(det3.onInterchangeWalkSteps(120, 1_765_000_050_000L, 150_000_000_000L).isEmpty())
+        assertEquals("EWL", det3.activeLineCode)
+    }
+
+    @Test
+    fun imuMlEdgeSnapperTightensEarlyBrakingAndLateLaunchEdges() {
+        val candidates = listOf(
+            java.io.File("../../app/src/main/assets/imu_stop_gbdt_v1.json"),
+            java.io.File("android/app/src/main/assets/imu_stop_gbdt_v1.json"),
+            java.io.File("app/src/main/assets/imu_stop_gbdt_v1.json")
+        )
+        val model = ImuStopMlModel.fromJson(candidates.first { it.exists() }.readText(Charsets.UTF_8))
+        val det = ImuStopDetector(mlModel = model)
+        val samples = mutableListOf<MotionSample>()
+        val baseUtc = 1_765_000_000_000L
+        val baseNs = 10_000_000_000L
+
+        fun addSec(sec: Int, linMag: Float, magAmp: Float, baseField: Float = 45f) {
+            for (k in 0 until 20) {
+                val ns = baseNs + sec * 1_000_000_000L + k * 50_000_000L
+                val utc = baseUtc + sec * 1000L + k * 50L
+                val magVal = if (k % 2 == 0) baseField - magAmp else baseField + magAmp
+                samples += MotionSample("linear_acceleration", utc, ns, linMag, 0f, 0f, 3)
+                samples += MotionSample("gyroscope", utc, ns, 0.03f, 0f, 0f, 3)
+                samples += MotionSample("magnetometer", utc, ns, magVal, 0f, 0f, 3)
+            }
+        }
+
+        // 50 s cruise -> 6 s smooth coast with braking field shift (dM=10 uT, low accel) -> 22 s true quiet stop ->
+        // 4 s quiet accel + traction spike (magAmp=5 uT) -> 45 s cruise
+        for (s in 0 until 50) addSec(s, 0.45f, 3.5f)
+        for (s in 50 until 56) addSec(s, 0.09f, 4.0f, baseField = if (s % 2 == 0) 45f else 56f)
+        for (s in 56 until 78) addSec(s, 0.09f, 0.6f, baseField = 45f)
+        for (s in 78 until 82) addSec(s, 0.28f, 4.5f, baseField = 45f)
+        for (s in 82 until 127) addSec(s, 0.48f, 4.0f, baseField = 45f)
+
+        val events = det.processBatch(samples) + det.flush()
+        val arr = events.first { it.eventType == "imu_stop_arrival" }
+        val dep = events.first { it.eventType == "imu_stop_departure" }
+        val arrS = (arr.eventElapsedNs - baseNs) / 1e9
+        val depS = (dep.eventElapsedNs - baseNs) / 1e9
+        assertTrue("Expected onset snapped past braking (arrS >= 53), got $arrS", arrS >= 53.0)
+        assertTrue("Expected departure before full cruise (depS <= 83), got $depS", depS <= 83.0)
+    }
 }

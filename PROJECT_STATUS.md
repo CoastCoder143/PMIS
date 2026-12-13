@@ -4,9 +4,13 @@
 **Repository:** `https://github.com/CoastCoder143/PMIS`
 
 ## Current Development Phase
-PMIS **v0.10.0 (`versionCode=12`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): upgrades live magnetic motor sensing with **GPS-calibrated 3D magnetic traction classification (`Idle` / `Cruising` / `Traction Surge`)** and retrains the pure-JSON on-device **GBDT IMU stop classifier (`imu_ml_gbdt_v1.1.0`, `17.8 KB`, 18 features, LORO ROC-AUC `0.9296`)** across **6 rides (`6,398 s`) including `2026-12-12` (`EW26 → EW1` + `EW3 → EW1` pocket mode)** with equal per-ride weighting (`24/24` Dec 8, `23/23` Dec 10, `26/26` Dec 12).
+PMIS **v0.11.0 (`versionCode=13`)** built, tested, and installed on Samsung `SM-A326B` (`RFCR712QJLH`): adds **pedometer-triggered 2-line interchange auto-switching (`>= 60` steps; preserves 3-line hubs)**, **Wi-Fi-dead `ActiveCollectionAdvisor` Cell fallback (`EW16`)**, **onset/offset braking & launch edge snapping**, and **1-tap Radio Map JSON export/import + Clear Journeys (Keep Radio Map)**. Historical raw SQLite recordings (`Dec 7`–`Dec 13`, `708.6 MB`) have been verified & archived onto PC, and the phone compacted with all **`722` clean Wi-Fi APs across `39` stations + `94` Cell towers across `40` stations** intact.
 
 ## Completed Work
+- **PMIS v0.11.0 Multi-Line Interchange + Edge Snapping + Radio Map Backup (`2026-12-13`):**
+  - Pulled `708,583,424`-byte SQLite (`integrity_check=ok`) containing `6` EWL/CCL/NEL journeys including `2026-12-13` outbound (`EW26 → EW21/CC22 → CC13/NE12 → NE18`, `60.7m`, `0` drops) & return (`NE15 → NE12/CC13 → CC22/EW21 → EW26`, `53.9m`, `0` drops).
+  - Measured `0.0%` Platform A vs. B fixed BSSID overlap at `Buona Vista` & `Serangoon` and clean `270–318` step interchange walks (`132–165 s`), motivating automatic 2-line pedometer switching + Platform B re-anchoring.
+  - Exported standalone `radio_map_backup_20261213.json` (`722` clean Wi-Fi APs, `94` Cell towers) and added JSON export/import + `deleteJourneysKeepRadioMap()` in Android; added braking/launch edge snapping across Kotlin & Python.
 - **PMIS v0.10.0 3D Magnetic Traction Classifier + 6-Ride `imu_ml_gbdt_v1.1.0` (`2026-12-13`):**
   - Analyzed `2026-12-12` `EW26 → EW1` ride (`70.80 min`, `0` dropped samples, `2,958` fresh GPS fixes at `3.3 m` avg acc, `17/17` GPS stations incl. `EW2` L3 at `22.2 m`, `26/26` ML stops, `26` radio matches, `3` manual confirms, `457` clean APs across `25` EWL stations) plus `EW3 → EW1` **pocket test** (`328` GPS fixes down to `1.7 m`, `3/3` ML & radio matches).
   - Implemented 3D magnetometer variance (`magVecStdUt`) & 1 s total-field shift (`magDeltaUt`) in `ImuStopDetector.kt`, `MrtRecordingService.kt`, and `MrtRecordingActivity.kt`, and mirrored 18 causal features + per-ride equal weighting into `train_imu_stop_classifier.py` and `imu_ml_classifier.py` (`docs/IMU_ML_BENCHMARK.md`, `DECISIONS.md` ADR-016).

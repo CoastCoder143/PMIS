@@ -11,6 +11,8 @@ import org.pmis.core.LocationSample
 import org.pmis.core.MotionSample
 import org.pmis.core.WifiFingerprintEntry
 import org.pmis.core.WifiObservation
+import org.json.JSONArray
+import org.json.JSONObject
 import org.pmis.modules.mrt.RadioStationFingerprinter
 import java.time.Instant
 import java.util.Locale
@@ -749,6 +751,239 @@ class PmisDatabaseHelper(context: Context) :
             db.endTransaction()
         }
         return removedWifi to removedCell
+    }
+
+    fun countCleanWifiFingerprints(): Int {
+        readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM station_wifi_fingerprints WHERE is_mobile_hotspot = 0",
+            null
+        ).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun countCellFingerprints(): Int {
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM station_cell_fingerprints", null).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    /**
+     * Exports all learned Wi-Fi and Cellular station fingerprints to portable JSON so users can
+     * back up their radio map or transfer it to another phone (e.g. OnePlus Nord 4).
+     */
+    fun exportRadioMapJson(): String {
+        val db = readableDatabase
+        val wifiArr = JSONArray()
+        db.rawQuery(
+            "SELECT bssid, station_id, ssid, sample_count, avg_rssi_dbm, max_rssi_dbm, first_seen_utc_ms, last_seen_utc_ms, is_mobile_hotspot FROM station_wifi_fingerprints ORDER BY station_id, bssid",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                wifiArr.put(
+                    JSONObject().apply {
+                        put("bssid", c.getString(0))
+                        put("station_id", c.getString(1))
+                        put("ssid", if (c.isNull(2)) JSONObject.NULL else c.getString(2))
+                        put("sample_count", c.getInt(3))
+                        put("avg_rssi_dbm", c.getDouble(4))
+                        put("max_rssi_dbm", c.getInt(5))
+                        put("first_seen_utc_ms", c.getLong(6))
+                        put("last_seen_utc_ms", c.getLong(7))
+                        put("is_mobile_hotspot", c.getInt(8))
+                    }
+                )
+            }
+        }
+        val cellArr = JSONArray()
+        db.rawQuery(
+            "SELECT cell_key, station_id, radio_type, mcc, mnc, ci, pci, tac, earfcn, sample_count, avg_rsrp_dbm, max_rsrp_dbm, first_seen_utc_ms, last_seen_utc_ms FROM station_cell_fingerprints ORDER BY station_id, cell_key",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                cellArr.put(
+                    JSONObject().apply {
+                        put("cell_key", c.getString(0))
+                        put("station_id", c.getString(1))
+                        put("radio_type", c.getString(2))
+                        put("mcc", if (c.isNull(3)) JSONObject.NULL else c.getString(3))
+                        put("mnc", if (c.isNull(4)) JSONObject.NULL else c.getString(4))
+                        put("ci", if (c.isNull(5)) JSONObject.NULL else c.getInt(5))
+                        put("pci", if (c.isNull(6)) JSONObject.NULL else c.getInt(6))
+                        put("tac", if (c.isNull(7)) JSONObject.NULL else c.getInt(7))
+                        put("earfcn", if (c.isNull(8)) JSONObject.NULL else c.getInt(8))
+                        put("sample_count", c.getInt(9))
+                        put("avg_rsrp_dbm", c.getDouble(10))
+                        put("max_rsrp_dbm", c.getInt(11))
+                        put("first_seen_utc_ms", c.getLong(12))
+                        put("last_seen_utc_ms", c.getLong(13))
+                    }
+                )
+            }
+        }
+        return JSONObject().apply {
+            put("schema_version", "2.0.0")
+            put("exported_at_utc", Instant.now().toString())
+            put("wifi_fingerprints", wifiArr)
+            put("cell_fingerprints", cellArr)
+        }.toString(2)
+    }
+
+    /**
+     * Merges a JSON radio map backup non-destructively into local SQLite, skipping excluded APs
+     * and invalid cell placeholders while preserving highest counts/RSSI and hotspot flags.
+     */
+    fun importRadioMapJson(jsonText: String): Pair<Int, Int> {
+        val root = JSONObject(jsonText)
+        val wifiArr = root.optJSONArray("wifi_fingerprints") ?: JSONArray()
+        val cellArr = root.optJSONArray("cell_fingerprints") ?: JSONArray()
+        val db = writableDatabase
+        var wifiImported = 0
+        var cellImported = 0
+        val touchedBssids = HashSet<String>()
+        val nowMs = System.currentTimeMillis()
+        db.beginTransaction()
+        try {
+            for (i in 0 until wifiArr.length()) {
+                val obj = wifiArr.optJSONObject(i) ?: continue
+                val bssid = obj.optString("bssid", "").trim().lowercase(Locale.US)
+                val stationId = obj.optString("station_id", "").trim()
+                if (bssid.isEmpty() || stationId.isEmpty()) continue
+                val ssid = if (obj.isNull("ssid")) null else obj.optString("ssid", "").takeIf { it.isNotBlank() }
+                if (RadioStationFingerprinter.isExcludedWifiAp(bssid, ssid)) continue
+
+                val inCount = obj.optInt("sample_count", 1).coerceAtLeast(1)
+                val inAvg = obj.optDouble("avg_rssi_dbm", -70.0)
+                val inMax = obj.optInt("max_rssi_dbm", inAvg.toInt())
+                val inFirst = obj.optLong("first_seen_utc_ms", nowMs)
+                val inLast = obj.optLong("last_seen_utc_ms", nowMs)
+                val inHotspot = obj.optInt("is_mobile_hotspot", 0)
+
+                var curCount = 0
+                var curAvg = 0.0
+                var curMax = -127
+                var curFirst = inFirst
+                var curLast = inLast
+                var curHot = 0
+                var curSsid: String? = null
+                db.rawQuery(
+                    "SELECT sample_count, avg_rssi_dbm, max_rssi_dbm, first_seen_utc_ms, last_seen_utc_ms, is_mobile_hotspot, ssid FROM station_wifi_fingerprints WHERE bssid = ? AND station_id = ?",
+                    arrayOf(bssid, stationId)
+                ).use { cur ->
+                    if (cur.moveToFirst()) {
+                        curCount = cur.getInt(0)
+                        curAvg = cur.getDouble(1)
+                        curMax = cur.getInt(2)
+                        curFirst = cur.getLong(3)
+                        curLast = cur.getLong(4)
+                        curHot = cur.getInt(5)
+                        curSsid = if (cur.isNull(6)) null else cur.getString(6)
+                    }
+                }
+                val newCount = curCount + inCount
+                val newAvg = ((curAvg * curCount) + (inAvg * inCount)) / newCount
+                val cv = ContentValues().apply {
+                    put("bssid", bssid)
+                    put("station_id", stationId)
+                    put("ssid", ssid ?: curSsid)
+                    put("sample_count", newCount)
+                    put("avg_rssi_dbm", newAvg)
+                    put("max_rssi_dbm", maxOf(curMax, inMax))
+                    put("first_seen_utc_ms", minOf(curFirst, inFirst))
+                    put("last_seen_utc_ms", maxOf(curLast, inLast))
+                    put("is_mobile_hotspot", if (curHot != 0 || inHotspot != 0) 1 else 0)
+                }
+                db.insertWithOnConflict("station_wifi_fingerprints", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+                touchedBssids.add(bssid)
+                wifiImported++
+            }
+            for (bssid in touchedBssids) {
+                db.rawQuery(
+                    "SELECT COUNT(DISTINCT station_id) FROM station_wifi_fingerprints WHERE bssid = ?",
+                    arrayOf(bssid)
+                ).use { cur ->
+                    if (cur.moveToFirst() && cur.getInt(0) >= 2) {
+                        val flag = ContentValues().apply { put("is_mobile_hotspot", 1) }
+                        db.update("station_wifi_fingerprints", flag, "bssid = ?", arrayOf(bssid))
+                    }
+                }
+            }
+            for (i in 0 until cellArr.length()) {
+                val obj = cellArr.optJSONObject(i) ?: continue
+                val cellKey = obj.optString("cell_key", "").trim()
+                val stationId = obj.optString("station_id", "").trim()
+                if (cellKey.isEmpty() || stationId.isEmpty() || !CellObservation.isValidCellKey(cellKey)) continue
+                val radioType = obj.optString("radio_type", "LTE")
+                val inCount = obj.optInt("sample_count", 1).coerceAtLeast(1)
+                val inAvg = obj.optDouble("avg_rsrp_dbm", -100.0)
+                val inMax = obj.optInt("max_rsrp_dbm", inAvg.toInt())
+                val inFirst = obj.optLong("first_seen_utc_ms", nowMs)
+                val inLast = obj.optLong("last_seen_utc_ms", nowMs)
+
+                var curCount = 0
+                var curAvg = 0.0
+                var curMax = -140
+                var curFirst = inFirst
+                var curLast = inLast
+                db.rawQuery(
+                    "SELECT sample_count, avg_rsrp_dbm, max_rsrp_dbm, first_seen_utc_ms, last_seen_utc_ms FROM station_cell_fingerprints WHERE cell_key = ? AND station_id = ?",
+                    arrayOf(cellKey, stationId)
+                ).use { cur ->
+                    if (cur.moveToFirst()) {
+                        curCount = cur.getInt(0)
+                        curAvg = cur.getDouble(1)
+                        curMax = cur.getInt(2)
+                        curFirst = cur.getLong(3)
+                        curLast = cur.getLong(4)
+                    }
+                }
+                val newCount = curCount + inCount
+                val newAvg = ((curAvg * curCount) + (inAvg * inCount)) / newCount
+                val cv = ContentValues().apply {
+                    put("cell_key", cellKey)
+                    put("station_id", stationId)
+                    put("radio_type", radioType)
+                    if (!obj.isNull("mcc")) put("mcc", obj.optString("mcc"))
+                    if (!obj.isNull("mnc")) put("mnc", obj.optString("mnc"))
+                    if (!obj.isNull("ci")) put("ci", obj.optInt("ci"))
+                    if (!obj.isNull("pci")) put("pci", obj.optInt("pci"))
+                    if (!obj.isNull("tac")) put("tac", obj.optInt("tac"))
+                    if (!obj.isNull("earfcn")) put("earfcn", obj.optInt("earfcn"))
+                    put("sample_count", newCount)
+                    put("avg_rsrp_dbm", newAvg)
+                    put("max_rsrp_dbm", maxOf(curMax, inMax))
+                    put("first_seen_utc_ms", minOf(curFirst, inFirst))
+                    put("last_seen_utc_ms", maxOf(curLast, inLast))
+                }
+                db.insertWithOnConflict("station_cell_fingerprints", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+                cellImported++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return wifiImported to cellImported
+    }
+
+    /**
+     * Deletes all recorded journeys (and cascades raw sensor/GPS/radio tables) to reclaim phone
+     * storage after transferring to PC, while keeping learned Wi-Fi + Cell fingerprints intact.
+     */
+    fun deleteJourneysKeepRadioMap(): Int {
+        val db = writableDatabase
+        val deleted: Int
+        db.beginTransaction()
+        try {
+            deleted = db.delete("journeys", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        runCatching {
+            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> c.moveToFirst() }
+            db.execSQL("VACUUM")
+        }
+        return deleted
     }
 
     fun deleteAllData() {

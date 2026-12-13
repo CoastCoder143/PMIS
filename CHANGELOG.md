@@ -1,5 +1,15 @@
 # Changelog (CHANGELOG.md)
 
+## [0.11.0] - 2026-12-13
+### Added
+- **Pedometer-Triggered 2-Line Interchange Auto-Switcher (`GpsStationPassageDetector.kt`, `MrtRecordingService.kt`):** Uses verified step-burst telemetry (`270–318` steps during `Buona Vista` & `Serangoon` transfers vs. `0–11` steps in-carriage) to automatically switch `activeLineCode` to the opposite line (`pedometer_2line_interchange_switch`) after `>= 60` continuous walking steps at any **2-line** interchange (`EW21/CC22`, `NE12/CC13`, `EW12/DT14`, etc.) and re-anchor `RadioStationFingerprinter` for Platform B — while intentionally keeping `3+`-line interchanges (`EW16`, `CC1`, `NS27`) unchanged.
+- **Smarter `ActiveCollectionAdvisor` for Wi-Fi-Dead Tunnels:** Marks stations as mapped when they have `>= 3` clean Wi-Fi APs **or** `>= 2` repeat-verified Cell towers (`cellMaxSamples >= 2`), preventing endless prompts at Wi-Fi-dead underground stations such as `EW16 Outram Park` (`0` APs, `2` Cell towers verified over `4` scans).
+- **Onset/Offset Braking & Launch Edge Snapping (`ImuStopDetector.kt`, `imu_ml_classifier.py`):** Refines ML dwell boundaries past early coast-braking shifts into the first `3 s` settled low-traction window and trims trailing active magnetic traction launch seconds (tightening Dec 12 arrival MAE `7.5 s → 6.0 s` and departure MAE `4.3 s → 3.4 s`).
+- **1-Tap Radio Map JSON Export/Import & Raw-Journey Cleanup (`PmisDatabaseHelper.kt`, `JourneyExporter.kt`, `MainActivity.kt`):** Added non-destructive JSON export/import (`Downloads/PMIS/radio_map/`) plus **Clear Recorded Journeys (Keep Radio Map)** (`DELETE FROM journeys` + `VACUUM`), enabling phone storage compaction after archiving raw recordings to PC while preserving all learned Wi-Fi + Cell fingerprints.
+
+### Verified (Field Data — `2026-12-13` Outbound `EWL → CCL → NEL → NE18` & Return `NEL → CCL → EWL`)
+- Verified outbound (`60.7 min`, `831` steps, `-8%` battery, `0` drops) and return (`53.9 min`, `599` steps, `-5%` battery, `0` drops) across `SM-A326B`: Platform A vs. Platform B Wi-Fi showed **`0.0%` BSSID overlap** at both `Buona Vista` and `Serangoon`, validating dual-platform fingerprinting; radio map grew from **`457 → 722` clean Wi-Fi APs across `39` stations + `94` Cell towers across `40` stations**.
+
 ## [0.10.0] - 2026-12-13
 ### Added
 - **GPS-Calibrated 3D Magnetic Traction Classifier (`ImuStopDetector.kt`, `MrtRecordingService.kt`, `MrtRecordingActivity.kt`):** Added full 3D magnetometer vector variance (`magVecStdUt = sqrt(var_x + var_y + var_z)`) and 1 s total-field shift (`magDeltaUt`) tracking alongside scalar `magStdUt`, calibrated directly against `2,958` fresh GPS fixes (`3.3 m` avg accuracy) on the `2026-12-12` `EW26 → EW1` ride (`Idle` `< 1.4 / 3.0 / 3.5 µT` vs. `Cruising` `>= 1.4 / 3.0 / 3.5 µT` vs. `Traction Surge` `>= 4.0 / 7.5 / 12.0 µT`). Live status now displays `Magnetics: <µT> (σ=..., 3D=..., Δ=... — <label>)`.

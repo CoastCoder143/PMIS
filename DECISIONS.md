@@ -138,3 +138,18 @@
   2. Expand `imu_stop_gbdt_v1.json` (`imu_ml_gbdt_v1.1.0`) from 14 to 18 causal features (`+mag_vec_std_med5`, `+mag_vec_std_max5`, `+mag_vec_std_ratio`, `+mag_delta_med5`) mirrored across Kotlin (`ImuStopDetector.kt`) and Python (`imu_ml_classifier.py`, `train_imu_stop_classifier.py`), trained with **equal total sample weight per ride** so long recordings enrich pocket/carriage generalization without erasing earlier rides.
 - **Consequences:** Improves 6-ride LORO mean ROC-AUC from `0.9153` (`v1.0.0`) to `0.9296` (`Dec12` hold-out `0.9488`) while recovering `100%` of stops across all three full-line benchmarks simultaneously (`24/24` Dec 8, `23/23` Dec 10, `26/26` Dec 12).
 
+## ADR-017: Step-Triggered 2-Line Interchange Switch, Wi-Fi-Dead Cell Fallback Advisor, Edge Snapping, & Radio Map Backup (`v0.11.0`)
+- **Status:** Accepted (2026-12-13)
+- **Context:** Multi-line `SM-A326B` field runs (`2026-12-13`: `EWL ↔ CCL ↔ NEL ↔ NE18`) revealed `[Independently Verified]`:
+  1. Interchange Platform A vs. Platform B have **`0.0%` fixed Wi-Fi BSSID overlap** (`Buona Vista` `32` vs. `17` and `40` vs. `22` APs; `Serangoon` `21` vs. `10` APs), making platform-change re-anchoring essential.
+  2. All four interchange walks generated clean bursts of **`270–318` hardware steps (`132.7–165.0 s`)** versus `0–11` steps inside trains or platform exits, while manually re-confirming `NE12` or `EW21` stayed on the old line until reaching the next stop.
+  3. Wi-Fi-dead underground stations like `EW16 Outram Park` (`0` non-hotspot APs, `2` verified Cell towers) stayed permanently under `wifi >= 3` prompts in `ActiveCollectionAdvisor`.
+  4. Phone SQLite reached `676 MB` (`708.6 MB`) across `6` stored rides while holding `722` valuable clean Wi-Fi APs + `94` Cell towers.
+- **Decision:**
+  1. Add `onInterchangeWalkSteps` (`interchangeAutoSwitchMinSteps = 60`, `interchangeAutoSwitchCooldownS = 240.0 s`) strictly gated to **2-line** interchanges (`lines.size == 2`); leave `3+`-line interchanges (`EW16`, `CC1`, etc.) untouched so users choose their target line explicitly. Re-anchor `RadioStationFingerprinter` upon switching so Platform B learns cleanly.
+  2. Extend `ActiveCollectionAdvisor` to accept `cellTowerCount >= 2 && cellMaxSamples >= 2` alongside `wifiApCount >= 3`.
+  3. Add braking/launch edge snapping in `ImuStopDetector.kt` and `imu_ml_classifier.py` (advancing early braking onset to the first `3 s` settled low-traction window and trimming trailing launch traction spikes).
+  4. Add portable Radio Map JSON export/import and non-destructive `deleteJourneysKeepRadioMap()` + `VACUUM` in `PmisDatabaseHelper` / `MainActivity`, archiving historical raw recordings to PC while keeping phones lightweight (`< 1 MB`) with full offline radio maps preserved.
+- **Consequences:** Automates 2-line interchange transitions without false switches on 3-line hubs, silences `EW16` false prompts, tightens pocket-mode stop boundaries, and protects learned radio maps across devices/cleanups.
+
+

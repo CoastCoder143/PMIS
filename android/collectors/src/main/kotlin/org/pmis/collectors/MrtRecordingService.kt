@@ -74,6 +74,9 @@ class MrtRecordingService : Service() {
     private var stationaryNearSinceNs: Long = 0L
     private var lastDwellAnchorNs: Long = 0L
     private var wasImuStationary: Boolean = false
+    private var walkBurstSteps: Int = 0
+    private var walkBurstStationId: String? = null
+    private var walkBurstLastStepNs: Long = 0L
     private var offlineCellLookup: OfflineCellTowerLookup? = null
     private var lastCellEstimate: OfflineCellEstimate? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -223,6 +226,9 @@ class MrtRecordingService : Service() {
         lastDwellAnchorNs = 0L
         lastActiveScanTargetId = null
         wasImuStationary = false
+        walkBurstSteps = 0
+        walkBurstStationId = null
+        walkBurstLastStepNs = 0L
 
         val notif = buildNotification("Starting $lineCode recording...", lastBatteryPct)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -319,6 +325,30 @@ class MrtRecordingService : Service() {
             val imuEvents = imuStopDetector?.processBatch(batch).orEmpty()
             if (imuEvents.isNotEmpty()) {
                 db.insertEvents(jid, imuEvents)
+            }
+            for (sample in batch) {
+                if (sample.sensorType != "step_detector") continue
+                val curStn = detector?.lastStationId
+                if (curStn != walkBurstStationId ||
+                    (walkBurstLastStepNs > 0L && (sample.elapsedRealtimeNs - walkBurstLastStepNs) > 30_000_000_000L)
+                ) {
+                    walkBurstSteps = 0
+                    walkBurstStationId = curStn
+                }
+                walkBurstSteps++
+                walkBurstLastStepNs = sample.elapsedRealtimeNs
+                val stepSwitchEvents = detector?.onInterchangeWalkSteps(
+                    stepsSinceArrival = walkBurstSteps,
+                    utcMs = sample.utcEpochMs,
+                    elapsedNs = sample.elapsedRealtimeNs
+                ).orEmpty()
+                if (stepSwitchEvents.isNotEmpty()) {
+                    db.insertEvents(jid, stepSwitchEvents)
+                    curStn?.let { radioFingerprinter?.anchorStation(it, sample.elapsedRealtimeNs) }
+                    wifiCollector?.triggerOpportunisticScan()
+                    walkBurstSteps = 0
+                    broadcastStatus()
+                }
             }
             val nowImuStat = imuStopDetector?.isCurrentlyStationary == true
             if (!wasImuStationary && nowImuStat) {
@@ -519,7 +549,9 @@ class MrtRecordingService : Service() {
             val adv = activeAdvisor?.evaluate(
                 activeLineCode = detector?.activeLineCode,
                 currentOrNextStationId = detector?.nextExpectedStationId() ?: detector?.lastStationId,
-                apCountLookup = { sid -> radioFingerprinter?.wifiApCountForStation(sid) ?: 0 }
+                apCountLookup = { sid -> radioFingerprinter?.wifiApCountForStation(sid) ?: 0 },
+                cellTowerLookup = { sid -> radioFingerprinter?.cellTowerCountForStation(sid) ?: 0 },
+                cellMaxSamplesLookup = { sid -> radioFingerprinter?.cellMaxSamplesForStation(sid) ?: 0 }
             )
             if (adv != null) {
                 putExtra("active_line_mapped", adv.mappedStations)

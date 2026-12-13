@@ -87,6 +87,7 @@ class ImuStopDetector(
         val magMean: Double,
         val magStd: Double,
         val magVecStd: Double,
+        val magDelta: Double,
         val isWalking: Boolean,
         val isHandling: Boolean
     )
@@ -466,6 +467,7 @@ class ImuStopDetector(
                 lastMagVecStdUt
             }
             val steps5s = stepsInWindow(curEndElapsedNs)
+            val magDeltaVal = if (buckets.isNotEmpty()) kotlin.math.abs(magMeanVal - buckets.last().magMean) else 0.0
             val walkingBucket = steps5s >= WALKING_MIN_STEPS ||
                 (mean >= config.walkingAccelFallbackMps2 && gyroVal < config.handlingGyroThresholdRadS)
             val handlingBucket = !walkingBucket &&
@@ -484,6 +486,7 @@ class ImuStopDetector(
                     magMean = magMeanVal,
                     magStd = magStdVal,
                     magVecStd = magVecStdVal,
+                    magDelta = magDeltaVal,
                     isWalking = walkingBucket,
                     isHandling = handlingBucket
                 )
@@ -785,13 +788,49 @@ class ImuStopDetector(
 
     private fun closeActiveDwell(endIdx: Int): DwellWindow? {
         if (endIdx < dwellStartIdx || dwellStartIdx < 0 || endIdx >= buckets.size) return null
-        val first = buckets[dwellStartIdx]
-        val last = buckets[endIdx]
         val minS = mlModel?.minDwellSeconds ?: config.minDwellSeconds
+        var sIdx = dwellStartIdx
+        var eIdx = endIdx
+        if ((buckets[eIdx].endElapsedNs - buckets[sIdx].startElapsedNs) / 1_000_000_000.0 < minS) return null
+
+        if (mlModel != null && eIdx < mlRawProbs.size && (eIdx - sIdx) >= minS) {
+            val maxS = minOf(eIdx - minS, sIdx + 24)
+            for (k in sIdx..maxS) {
+                val wEnd = minOf(eIdx, k + 2)
+                val wLen = wEnd - k + 1
+                var hasBrake = false
+                var dmSum = 0.0
+                for (j in k..wEnd) {
+                    val bj = buckets[j]
+                    dmSum += bj.magDelta
+                    if (bj.magStd >= 3.2 || bj.magVecStd >= 6.0 || bj.magDelta >= 7.5) {
+                        hasBrake = true
+                    }
+                }
+                val meanDm = dmSum / wLen
+                if (mlRawProbs[k] >= 0.65 && !hasBrake && meanDm < 4.5 && buckets[k].meanMag < 0.24) {
+                    sIdx = k
+                    break
+                }
+            }
+            val minE = maxOf(sIdx + minS, eIdx - 12)
+            while (eIdx > minE) {
+                val be = buckets[eIdx]
+                val magLaunch = be.magStd >= 3.2 || be.magVecStd >= 6.0 || be.magDelta >= 7.5
+                if (mlRawProbs[eIdx] < 0.72 && (magLaunch || be.meanMag >= 0.24)) {
+                    eIdx--
+                } else {
+                    break
+                }
+            }
+        }
+
+        val first = buckets[sIdx]
+        val last = buckets[eIdx]
         val durS = (last.endElapsedNs - first.startElapsedNs) / 1_000_000_000.0
         if (durS < minS) return null
         var sum = 0.0
-        for (i in dwellStartIdx..endIdx) sum += buckets[i].meanMag
+        for (i in sIdx..eIdx) sum += buckets[i].meanMag
         return DwellWindow(
             startSecIdx = first.secIdx,
             endSecIdx = last.secIdx,
@@ -800,7 +839,7 @@ class ImuStopDetector(
             endUtcMs = last.endUtcMs,
             endElapsedNs = last.endElapsedNs,
             magSum = sum,
-            bucketCount = endIdx - dwellStartIdx + 1
+            bucketCount = eIdx - sIdx + 1
         )
     }
 
